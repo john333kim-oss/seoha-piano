@@ -1,0 +1,454 @@
+[
+{
+"id": "b-twinkle",
+"title": "반짝반짝 작은 별",
+"level": 1,
+"ord": 0,
+"pages": [
+"scores/twinkle.png"
+],
+"w": 1399,
+"h": 917,
+"src": "저작권 만료 곡, 직접 옮겨 적음"
+},
+{
+"id": "b-mary",
+"title": "비행기 (떴다 떴다 비행기)",
+"level": 1,
+"ord": 1,
+"pages": [
+"scores/mary.png"
+],
+"w": 1399,
+"h": 535,
+"src": "저작권 만료 곡, 직접 옮겨 적음"
+},
+{
+"id": "b-london",
+"title": "런던 다리",
+"level": 1,
+"ord": 2,
+"pages": [
+"scores/london.png"
+],
+"w": 1399,
+"h": 535,
+"src": "저작권 만료 곡, 직접 옮겨 적음"
+},
+{
+"id": "b-moon",
+"title": "달빛",
+"level": 1,
+"ord": 3,
+"pages": [
+"scores/moon.png"
+],
+"w": 1399,
+"h": 962,
+"src": "저작권 만료 곡, 직접 옮겨 적음"
+},
+{
+"id": "b-ode",
+"title": "환희의 송가",
+"level": 2,
+"ord": 4,
+"pages": [
+"scores/ode.png"
+],
+"w": 1399,
+"h": 1309,
+"src": "저작권 만료 곡, 직접 옮겨 적음"
+},
+{
+"id": "b-jingle",
+"title": "징글벨 (후렴)",
+"level": 2,
+"ord": 5,
+"pages": [
+"scores/jingle.png"
+],
+"w": 1399,
+"h": 1250,
+"src": "저작권 만료 곡, 직접 옮겨 적음"
+},
+{
+"id": "b-birthday",
+"title": "생일 축하합니다",
+"level": 2,
+"ord": 6,
+"pages": [
+"scores/birthday.png"
+],
+"w": 1399,
+"h": 557,
+"src": "저작권 만료 곡, 직접 옮겨 적음"
+},
+{
+"id": "b-k2",
+"title": "모차르트 – 미뉴에트 F장조 K.2",
+"level": 2,
+"ord": 7,
+"pages": [
+"scores/k2.png"
+],
+"w": 1232,
+"h": 1754,
+"src": "Mutopia Project, 퍼블릭 도메인(CC0)"
+},
+{
+"id": "b-anh114",
+"title": "페촐트 – 미뉴에트 G장조 (안나 막달레나 노트)",
+"level": 2,
+"ord": 8,
+"pages": [
+"scores/anh114.png"
+],
+"w": 1232,
+"h": 1754,
+"src": "Mutopia Project, 퍼블릭 도메인(CC0)"
+},
+{
+"id": "b-s01",
+"title": "슈만 – 멜로디 (어린이를 위한 앨범 1번)",
+"level": 2,
+"ord": 9,
+"pages": [
+"scores/s01.png"
+],
+"w": 835,
+"h": 1181,
+"src": "Mutopia Project, CC BY-SA 4.0 (조판 Philippe Hézaine)"
+},
+{
+"id": "b-anh115",
+"title": "페촐트 – 미뉴에트 G단조 (안나 막달레나 노트)",
+"level": 3,
+"ord": 10,
+"pages": [
+"scores/anh115.png"
+],
+"w": 1232,
+"h": 1754,
+"src": "Mutopia Project, 퍼블릭 도메인(CC0)"
+},
+{
+"id": "b-anh113",
+"title": "바흐 – 미뉴에트 F장조 (안나 막달레나 노트)",
+"level": 3,
+"ord": 11,
+"pages": [
+"scores/anh113.png"
+],
+"w": 1232,
+"h": 1754,
+"src": "Mutopia Project, 퍼블릭 도메인(CC0)"
+},
+{
+"id": "b-anh116",
+"title": "바흐 – 미뉴에트 G장조 BWV Anh.116",
+"level": 3,
+"ord": 12,
+"pages": [
+"scores/anh116.png"
+],
+"w": 1232,
+"h": 1754,
+"src": "Mutopia Project, 퍼블릭 도메인(CC0)"
+},
+{
+"id": "b-s02",
+"title": "슈만 – 병정 행진곡 (어린이를 위한 앨범 2번)",
+"level": 3,
+"ord": 13,
+"pages": [
+"scores/s02.png"
+],
+"w": 1240,
+"h": 1754,
+"src": "Mutopia Project, CC BY-SA 4.0 (조판 Philippe Hézaine)"
+},
+{
+"id": "b-s03",
+"title": "슈만 – 흥얼거리는 노래 (어린이를 위한 앨범 3번)",
+"level": 3,
+"ord": 14,
+"pages": [
+"scores/s03.png"
+],
+"w": 1239,
+"h": 1754,
+"src": "Mutopia Project, CC BY-SA 4.0 (조판 Philippe Hézaine)"
+},
+{
+"id": "b-s05",
+"title": "슈만 – 작은 소품 (어린이를 위한 앨범 5번)",
+"level": 3,
+"ord": 15,
+"pages": [
+"scores/s05.png"
+],
+"w": 1240,
+"h": 1754,
+"src": "Mutopia Project, CC BY-SA 4.0 (조판 Philippe Hézaine)"
+},
+{
+"id": "b-t01",
+"title": "차이콥스키 – 아침 기도 (어린이 앨범 1번)",
+"level": 3,
+"ord": 16,
+"pages": [
+"scores/t01.png"
+],
+"w": 1232,
+"h": 1685,
+"src": "Mutopia Project, 퍼블릭 도메인(CC0)"
+},
+{
+"id": "b-t16",
+"title": "차이콥스키 – 옛 프랑스 노래 (어린이 앨범 16번)",
+"level": 3,
+"ord": 17,
+"pages": [
+"scores/t16.png"
+],
+"w": 1232,
+"h": 1695,
+"src": "Mutopia Project, 퍼블릭 도메인(CC0)"
+},
+{
+"id": "b-s10",
+"title": "슈만 – 즐거운 농부 (어린이를 위한 앨범 10번)",
+"level": 3,
+"ord": 18,
+"pages": [
+"scores/s10.png"
+],
+"w": 1240,
+"h": 1754,
+"src": "Mutopia Project, CC BY-SA 4.0 (조판 Philippe Hézaine)"
+},
+{
+"id": "b-s08",
+"title": "슈만 – 사나운 기사 (어린이를 위한 앨범 8번)",
+"level": 3,
+"ord": 19,
+"pages": [
+"scores/s08.png"
+],
+"w": 1240,
+"h": 1754,
+"src": "Mutopia Project, CC BY-SA 4.0 (조판 Philippe Hézaine)"
+},
+{
+"id": "b-b01",
+"title": "부르크뮐러 – 순진한 마음 (25개 연습곡 1번)",
+"level": 3,
+"ord": 20,
+"pages": [
+"scores/b01.png"
+],
+"w": 1232,
+"h": 1754,
+"src": "Mutopia Project, 퍼블릭 도메인(CC0)"
+},
+{
+"id": "b-b03",
+"title": "부르크뮐러 – 목가 (25개 연습곡 3번)",
+"level": 3,
+"ord": 21,
+"pages": [
+"scores/b03.png"
+],
+"w": 1232,
+"h": 1754,
+"src": "Mutopia Project, 퍼블릭 도메인(CC0)"
+},
+{
+"id": "b-b02",
+"title": "부르크뮐러 – 아라베스크 (25개 연습곡 2번)",
+"level": 3,
+"ord": 22,
+"pages": [
+"scores/b02.png"
+],
+"w": 1232,
+"h": 1754,
+"src": "Mutopia Project, 퍼블릭 도메인(CC0)"
+},
+{
+"id": "b-beyer",
+"title": "바이엘 피아노 교본 전곡 (Op.101)",
+"level": 1,
+"kind": "book",
+"ord": 100,
+"pages": [
+"scores/beyer/01.png",
+"scores/beyer/02.png",
+"scores/beyer/03.png",
+"scores/beyer/04.png",
+"scores/beyer/05.png",
+"scores/beyer/06.png",
+"scores/beyer/07.png",
+"scores/beyer/08.png",
+"scores/beyer/09.png",
+"scores/beyer/10.png",
+"scores/beyer/11.png",
+"scores/beyer/12.png",
+"scores/beyer/13.png",
+"scores/beyer/14.png",
+"scores/beyer/15.png",
+"scores/beyer/16.png",
+"scores/beyer/17.png",
+"scores/beyer/18.png",
+"scores/beyer/19.png",
+"scores/beyer/20.png",
+"scores/beyer/21.png",
+"scores/beyer/22.png",
+"scores/beyer/23.png",
+"scores/beyer/24.png",
+"scores/beyer/25.png",
+"scores/beyer/26.png",
+"scores/beyer/27.png",
+"scores/beyer/28.png",
+"scores/beyer/29.png",
+"scores/beyer/30.png",
+"scores/beyer/31.png",
+"scores/beyer/32.png",
+"scores/beyer/33.png",
+"scores/beyer/34.png",
+"scores/beyer/35.png",
+"scores/beyer/36.png",
+"scores/beyer/37.png",
+"scores/beyer/38.png",
+"scores/beyer/39.png",
+"scores/beyer/40.png",
+"scores/beyer/41.png",
+"scores/beyer/42.png",
+"scores/beyer/43.png",
+"scores/beyer/44.png",
+"scores/beyer/45.png",
+"scores/beyer/46.png",
+"scores/beyer/47.png",
+"scores/beyer/48.png",
+"scores/beyer/49.png",
+"scores/beyer/50.png",
+"scores/beyer/51.png",
+"scores/beyer/52.png",
+"scores/beyer/53.png",
+"scores/beyer/54.png",
+"scores/beyer/55.png",
+"scores/beyer/56.png",
+"scores/beyer/57.png",
+"scores/beyer/58.png",
+"scores/beyer/59.png",
+"scores/beyer/60.png",
+"scores/beyer/61.png",
+"scores/beyer/62.png",
+"scores/beyer/63.png",
+"scores/beyer/64.png",
+"scores/beyer/65.png",
+"scores/beyer/66.png",
+"scores/beyer/67.png",
+"scores/beyer/68.png",
+"scores/beyer/69.png",
+"scores/beyer/70.png",
+"scores/beyer/71.png",
+"scores/beyer/72.png",
+"scores/beyer/73.png",
+"scores/beyer/74.png",
+"scores/beyer/75.png",
+"scores/beyer/76.png",
+"scores/beyer/77.png",
+"scores/beyer/78.png",
+"scores/beyer/79.png",
+"scores/beyer/80.png",
+"scores/beyer/81.png",
+"scores/beyer/82.png",
+"scores/beyer/83.png",
+"scores/beyer/84.png",
+"scores/beyer/85.png",
+"scores/beyer/86.png",
+"scores/beyer/87.png",
+"scores/beyer/88.png"
+],
+"toc": [
+[
+3,
+"음악의 기초 (음자리표, 음표, 박자)"
+],
+[
+7,
+"손가락 연습 (오른손, 왼손, 양손)"
+],
+[
+10,
+"주제와 12변주 (선생님과 함께, 학생은 오른손)"
+],
+[
+14,
+"주제와 8변주 (선생님과 함께, 학생은 왼손)"
+],
+[
+18,
+"양손으로 치는 첫 연탄곡"
+],
+[
+23,
+"양손 연습곡 (가운데 도~솔)"
+],
+[
+30,
+"연탄곡: 높은 음 익히기"
+],
+[
+31,
+"양손 곡: 낮은 음 익히기"
+],
+[
+34,
+"연탄곡: 더 높은 음 익히기"
+],
+[
+36,
+"연탄곡: 8분음표까지 음 길이"
+],
+[
+37,
+"8분음표 양손 연습곡"
+],
+[
+39,
+"낮은음자리표 익히기"
+],
+[
+46,
+"8분음표 연탄곡"
+],
+[
+47,
+"2단계: 쉬운 음계, 겹음, 셋잇단음표, 꾸밈음"
+],
+[
+60,
+"연탄곡: 16분음표와 손가락 빠르기"
+],
+[
+61,
+"양손 연습곡: 점8분음표, 16분음표"
+],
+[
+73,
+"반음계와 연습곡"
+],
+[
+76,
+"부록: 손가락 연습"
+],
+[
+83,
+"부록: 24개 장조·단조 음계"
+]
+],
+"src": "IMSLP #81208, Edition Peters 1895 (편집 Adolf Ruthardt), 퍼블릭 도메인"
+}
+]

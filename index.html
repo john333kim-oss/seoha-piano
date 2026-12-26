@@ -102,9 +102,12 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .rbar .pn,.rbar .tm{font-variant-numeric:tabular-nums;font-size:15px;color:#dcd8e4;white-space:nowrap}
 .lbl{font-size:14px;font-weight:600}
 #stage{flex:1;padding:calc(env(safe-area-inset-top) + 58px) 0 env(safe-area-inset-bottom);display:flex;align-items:center;justify-content:center;gap:4px;user-select:none;-webkit-user-select:none;touch-action:none}
-.pg{position:relative;background:#fff;box-shadow:0 4px 24px rgba(0,0,0,.4)}
-.pg img{width:100%;height:100%;display:block;pointer-events:none}
-.pg canvas{position:absolute;inset:0;width:100%;height:100%}
+.pg{position:relative;background:#fff;box-shadow:0 4px 24px rgba(0,0,0,.4);overflow:hidden;flex:none}
+.pi{position:absolute}
+.pi img{width:100%;height:100%;display:block;pointer-events:none}
+.pi canvas{position:absolute;inset:0;width:100%;height:100%}
+.hp{display:flex;flex-direction:column;box-shadow:0 4px 24px rgba(0,0,0,.4)}.hp .pg{box-shadow:none}.hp .pg+.pg{border-top:3px dashed var(--acc)}
+.modes{display:grid;gap:8px}.modes button{background:var(--card);text-align:start;padding:10px 14px;display:flex;flex-direction:column;align-items:start;gap:2px}.modes button b{font-size:17px}.modes button span{font-size:14px;color:var(--sub);font-weight:400}.modes button[aria-pressed=true]{outline:3px solid var(--acc);background:var(--acc2)}
 .flash{position:absolute;top:50%;transform:translateY(-50%);width:56px;height:96px;border-radius:14px;background:rgba(226,69,107,.0);pointer-events:none;transition:background .25s}
 .flash.l{left:8px}.flash.r{right:8px}.flash.on{background:rgba(226,69,107,.35)}
 .pbar{position:absolute;left:10px;right:10px;margin:0 auto;width:fit-content;bottom:calc(env(safe-area-inset-bottom) + 12px);z-index:3;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;align-items:center;background:rgba(22,21,28,.94);color:#fff;border-radius:18px;padding:6px 10px;max-width:calc(100% - 20px)}
@@ -179,7 +182,7 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <button class="pn" id="rPage" aria-label="쪽 이동"></button>
     <span class="tm" id="rTime" title="오늘 이 곡 연습 시간"></span>
     <button id="rPen" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><path d="M4 20l4-1L19 8l-3-3L5 16z"/></svg> <span class="lbl">펜</span></button>
-    <button id="rTwo" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="8" height="14" rx="1"/><rect x="13" y="5" width="8" height="14" rx="1"/></svg> <span class="lbl">2쪽</span></button>
+    <button id="rView"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 12h16"/></svg> <span class="lbl">보기</span></button>
     <button id="rToc" hidden><svg class="i" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg> <span class="lbl">목차</span></button>
     <button id="rMetro"><svg class="i" viewBox="0 0 24 24"><path d="M9 3h6l4 18H5z"/><path d="M12 17l5-11"/></svg></button>
   </div>
@@ -251,6 +254,15 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
   <div class="acts"><button type="button" class="btn" id="jumpNo">취소</button><button class="pri">이동</button></div></form>
 </div>
 <div class="veil" id="tocDlg" hidden><div class="dlg"><h2>목차</h2><ul class="songs" id="tocL"></ul><div class="acts"><button class="btn" id="tocNo">닫기</button></div></div></div>
+<div class="veil" id="viewDlg" hidden><div class="dlg"><h2>악보 보기 방식</h2>
+  <div class="modes" id="modes">
+    <button data-mode="page"><b>한 쪽 전체</b><span>한 쪽을 화면에 맞춰 봐요. 짧은 곡에 좋아요.</span></button>
+    <button data-mode="wide"><b>크게 보기</b><span>화면 폭에 맞춰 크게 보고, 줄 단위로 나눠 넘겨요. 큰 악보에 좋아요.</span></button>
+    <button data-mode="half"><b>반 쪽 넘기기</b><span>위쪽 반이 먼저 다음 쪽으로 바뀌어서, 끝 줄을 치면서 다음을 미리 봐요.</span></button>
+    <button data-mode="two"><b>두 쪽 펼쳐 보기</b><span>아이패드를 가로로 두고 책처럼 두 쪽을 봐요.</span></button>
+  </div>
+  <label class="chk"><input type="checkbox" id="cropChk"> 악보 둘레의 빈 여백 잘라내기</label>
+  <div class="acts"><button class="btn" id="viewNo">닫기</button></div></div></div>
 <div class="toast" id="toast" hidden></div>
 
 <script>
@@ -371,8 +383,8 @@ async function addPractice(id,sec){if(sec<1)return;const k=dkey(),l=logCache[k]|
 /* ---------- reader ---------- */
 const R={s:null,i:0,two:false,pen:false,tool:{t:'pen',c:'#e2456b'},pages:[],undo:[],sec:0,todaySec:0,tick:null,lastT:0,wake:null};
 async function openReader(id){
-  if(R.s)return;const s=scores.find(x=>x.id===id);if(!s||!s.pages){toast('이 악보는 아직 준비 중이에요. 잠시 뒤 다시 열어 주세요.');return}R.s=s;R.seq=(R.seq||0)+1;R.pages=new Array(s.pages);R.undo=[];R.i=Math.min(s.last||0,s.pages-1);R.two=ls.get('two',false)&&innerWidth>innerHeight;
-  $('rTitle').textContent=s.title;$('rToc').hidden=!s.toc;$('reader').hidden=false;document.body.style.overflow='hidden';setPen(false);try{if(location.hash!=='#read')location.hash='read'}catch{}$('rTwo').setAttribute('aria-pressed',R.two);
+  if(R.s)return;const s=scores.find(x=>x.id===id);if(!s||!s.pages){toast('이 악보는 아직 준비 중이에요. 잠시 뒤 다시 열어 주세요.');return}R.s=s;R.seq=(R.seq||0)+1;R.pages=new Array(s.pages);R.undo=[];R.i=Math.min(s.last||0,s.pages-1);R.mode=s.mode||(s.kind==='book'?'wide':ls.get('mode','page'));if(R.mode==='two'&&innerWidth<innerHeight)R.mode='page';R.two=R.mode==='two';if(R.two&&R.i%2)R.i--;R.seg=0;R.segN=1;R.half=false;R.crop=ls.get('crop',true);
+  $('rTitle').textContent=s.title;$('rToc').hidden=!s.toc;$('reader').hidden=false;document.body.style.overflow='hidden';setPen(false);try{if(location.hash!=='#read')location.hash='read'}catch{}
   const l=logCache[dkey()]||await DB.get('log',dkey());R.todaySec=(l&&l.songs[id])||0;R.sec=0;R.lastT=performance.now();
   R.tick=setInterval(tick,1000);tick();wake();
   if(s.bpm)metro.set(s.bpm);
@@ -385,7 +397,7 @@ function flush(){const s=Math.floor(R.sec);if(s>0&&R.s){R.sec-=s;R.todaySec+=s;a
 async function wake(){try{R.wake=await navigator.wakeLock?.request('screen')}catch{}}
 document.addEventListener('visibilitychange',()=>{R.lastT=performance.now();if(!document.hidden&&!$('reader').hidden)wake();else flush()});
 async function closeReader(){if(!R.s)return;const s=R.s,old=R.pages;clearInterval(R.tick);flush();try{R.wake?.release()}catch{}
-  s.last=R.i;R.s=null;R.pages=[];ptr=null;$('reader').hidden=true;$('metro').hidden=true;$('jumpDlg').hidden=true;$('tocDlg').hidden=true;document.body.style.overflow='';$('stage').innerHTML='';
+  s.last=R.i;R.s=null;R.pages=[];ptr=null;$('reader').hidden=true;$('metro').hidden=true;$('jumpDlg').hidden=true;$('tocDlg').hidden=true;$('viewDlg').hidden=true;document.body.style.overflow='';$('stage').innerHTML='';
   try{if(location.hash==='#read')history.replaceState(null,'',location.pathname+location.search)}catch{}
   await putScore(s);
   setTimeout(()=>old.forEach(p=>p&&URL.revokeObjectURL(p.url)),1000);
@@ -398,22 +410,56 @@ $('jumpR').oninput=e=>$('jumpN').value=e.target.value;$('jumpN').oninput=e=>{con
 $('jumpNo').onclick=()=>$('jumpDlg').hidden=true;
 $('rToc').onclick=()=>{$('tocL').innerHTML=R.s.toc.map(([p,t])=>`<li><button data-p="${p}"><span>${esc(t)}</span><b>${p+1}쪽</b></button></li>`).join('');$('tocDlg').hidden=false};
 $('tocNo').onclick=()=>$('tocDlg').hidden=true;
-$('tocL').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;R.i=+b.dataset.p;if(R.two&&R.i%2)R.i--;$('tocDlg').hidden=true;show()});
-$('jumpForm').onsubmit=e=>{e.preventDefault();const v=Math.max(1,Math.min(R.s.pages,parseInt($('jumpN').value)||1));R.i=v-1;if(R.two&&R.i%2)R.i--;$('jumpDlg').hidden=true;show()};
+$('tocL').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;R.i=+b.dataset.p;R.seg=0;R.half=false;if(R.two&&R.i%2)R.i--;$('tocDlg').hidden=true;show()});
+$('jumpForm').onsubmit=e=>{e.preventDefault();const v=Math.max(1,Math.min(R.s.pages,parseInt($('jumpN').value)||1));R.i=v-1;R.seg=0;R.half=false;if(R.two&&R.i%2)R.i--;$('jumpDlg').hidden=true;show()};
 const step=()=>R.two?2:1;
+const FULL={crop:{x:0,y:0,w:1,h:1},gaps:[]};
+async function analyze(p){if(p.an)return p.an;try{
+  const im=new Image();im.src=p.url;await im.decode();const w=240,h=Math.max(1,Math.round(240*p.h/p.w)),c=document.createElement('canvas');c.width=w;c.height=h;
+  const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(im,0,0,w,h);
+  const d=x.getImageData(0,0,w,h).data,rows=new Uint16Array(h),cols=new Uint16Array(w);
+  for(let y=0;y<h;y++)for(let q=0;q<w;q++){const k=(y*w+q)*4;if(d[k]*.3+d[k+1]*.59+d[k+2]*.11<150){rows[y]++;cols[q]++}}
+  let y0=0,y1=h-1,x0=0,x1=w-1;while(y0<h&&rows[y0]<=1)y0++;while(y1>y0&&rows[y1]<=1)y1--;while(x0<w&&cols[x0]<=1)x0++;while(x1>x0&&cols[x1]<=1)x1--;
+  if(y1-y0<h*.1||x1-x0<w*.1)return p.an=FULL;
+  const pad=.02,cx=Math.max(0,x0/w-pad),cy=Math.max(0,y0/h-pad),crop={x:cx,y:cy,w:Math.min(1,x1/w+pad)-cx,h:Math.min(1,y1/h+pad)-cy};
+  const gaps=[];let run=0;for(let y=y0;y<=y1;y++){if(rows[y]<=1)run++;else{if(run>=2)gaps.push((y-run/2)/h);run=0}}
+  return p.an={crop,gaps}}catch(e){return p.an=FULL}}
+function segs(an,Hn){const top=an.crop.y,bot=an.crop.y+an.crop.h,out=[];let s=top,guard=0;
+  while(bot-s>Hn*1.02&&guard++<40){const lim=s+Hn;let cut=0;for(const g of an.gaps)if(g>s+Hn*.35&&g<=lim)cut=g;
+    if(cut){out.push([s,cut]);s=cut}else{out.push([s,lim]);s=lim-Hn*.12}}
+  out.push([s,bot]);return out}
+function midCut(an){const m=an.crop.y+an.crop.h/2;let best=m,bd=1;for(const g of an.gaps){const dd=Math.abs(g-m);if(dd<bd&&dd<an.crop.h*.2){bd=dd;best=g}}return best}
+function view(i,p,cut,sc){const W=p.w*sc,H=p.h*sc,g=document.createElement('div');g.className='pg';g.style.width=cut.w*W+'px';g.style.height=cut.h*H+'px';
+  const pi=document.createElement('div');pi.className='pi';pi.dataset.i=i;Object.assign(pi.style,{width:W+'px',height:H+'px',left:-cut.x*W+'px',top:-cut.y*H+'px'});
+  const im=document.createElement('img');im.src=p.url;im.alt=(i+1)+'쪽';pi.append(im,document.createElement('canvas'));g.append(pi);return g}
 async function show(){
-  if(!R.s)return;const my=R.rq=(R.rq||0)+1,s=R.s,i0=R.i;
-  const st=$('stage'),n=R.two?2:1,list=[];for(let k=0;k<n;k++){const p=await page(i0+k);if(p)list.push([i0+k,p])}
+  if(!R.s)return;const my=R.rq=(R.rq||0)+1,s=R.s,i0=R.i,N=s.pages;
+  const st=$('stage'),cs=getComputedStyle(st),W=st.clientWidth-8,H=st.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom)-8;
+  const A=async i=>{const p=await page(i);if(!p)return null;return[i,p,R.crop?await analyze(p):FULL]};
+  let nodes=[],label=`${i0+1} / ${N}`;
+  if(R.mode==='wide'){const a=await A(i0);if(!a)return;const[i,p,an]=a,sc=W/(an.crop.w*p.w),sg=segs(an,H/(p.h*sc));
+    if(R.seg<0||R.seg>=sg.length)R.seg=sg.length-1;R.segN=sg.length;const[y0,y1]=sg[R.seg];
+    nodes=[view(i,p,{x:an.crop.x,y:y0,w:an.crop.w,h:y1-y0},sc)];if(sg.length>1)label+=` · ${R.seg+1}/${sg.length}`}
+  else if(R.mode==='half'&&R.half&&i0+1<N){const c=await A(i0),n=await A(i0+1);if(!c||!n)return;
+    const tn=[n[2].crop.y,midCut(n[2])],bc=[midCut(c[2]),c[2].crop.y+c[2].crop.h];
+    let Wd=W;const hgt=w=>(tn[1]-tn[0])*n[1].h*(w/(n[2].crop.w*n[1].w))+(bc[1]-bc[0])*c[1].h*(w/(c[2].crop.w*c[1].w));if(hgt(Wd)>H)Wd*=H/hgt(Wd);
+    const box=document.createElement('div');box.className='hp';
+    box.append(view(i0+1,n[1],{x:n[2].crop.x,y:tn[0],w:n[2].crop.w,h:tn[1]-tn[0]},Wd/(n[2].crop.w*n[1].w)),view(i0,c[1],{x:c[2].crop.x,y:bc[0],w:c[2].crop.w,h:bc[1]-bc[0]},Wd/(c[2].crop.w*c[1].w)));
+    nodes=[box];label=`${i0+1}→${i0+2} / ${N}`}
+  else{const k=R.two?2:1,list=[];for(let j=0;j<k;j++){const a=await A(i0+j);if(a)list.push(a)}
+    nodes=list.map(([i,p,an])=>view(i,p,an.crop,Math.min((W/list.length-4)/(an.crop.w*p.w),H/(an.crop.h*p.h))));
+    if(list.length>1)label=`${i0+1}-${i0+2} / ${N}`}
   if(my!==R.rq||R.s!==s)return;
-  const cs=getComputedStyle(st),W=st.clientWidth-8,H=st.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom)-8;
-  st.innerHTML=list.map(([i])=>`<div class="pg" data-i="${i}"><img alt="${i+1}쪽"><canvas></canvas></div>`).join('');
-  [...st.children].forEach((el,k)=>{const p=list[k][1],sc=Math.min((W/list.length-4)/p.w,H/p.h);el.style.width=p.w*sc+'px';el.style.height=p.h*sc+'px';el.querySelector('img').src=p.url;drawInk(el,p)});
-  $('rPage').textContent=R.two&&list.length>1?`${i0+1}-${i0+2} / ${s.pages}`:`${i0+1} / ${s.pages}`;
-  page(i0+n);page(i0+n+1);
+  st.replaceChildren(...nodes);st.querySelectorAll('.pi').forEach(pi=>{const p=R.pages[+pi.dataset.i];if(p)drawInk(pi,p)});
+  $('rPage').textContent=label;
+  for(const j of[i0+1,i0+2])page(j).then(p=>{if(p&&R.crop)analyze(p)});
 }
-async function go(d){if(!R.s)return;const ni=R.i+d*step();
-  if(ni>=R.s.pages){msg('마지막 쪽이에요');return}if(ni<0){if(R.i>0){R.i=0;show()}else msg('첫 쪽이에요');return}
-  R.i=ni;const f=$(d>0?'fr':'fl');f.classList.add('on');setTimeout(()=>f.classList.remove('on'),220);await show()}
+async function go(d){if(!R.s)return;const N=R.s.pages;let ok=true;
+  if(R.mode==='wide'){if(d>0){if(R.seg<R.segN-1)R.seg++;else if(R.i<N-1){R.i++;R.seg=0}else ok=false}else{if(R.seg>0)R.seg--;else if(R.i>0){R.i--;R.seg=-1}else ok=false}}
+  else if(R.mode==='half'){if(d>0){if(R.half){R.i++;R.half=false}else if(R.i<N-1)R.half=true;else ok=false}else{if(R.half)R.half=false;else if(R.i>0)R.i--;else ok=false}}
+  else{const ni=R.i+d*step();if(ni>=N)ok=false;else if(ni<0){if(R.i>0)R.i=0;else ok=false}else R.i=ni}
+  if(!ok){msg(d>0?'마지막이에요':'처음이에요');return}
+  const f=$(d>0?'fr':'fl');f.classList.add('on');setTimeout(()=>f.classList.remove('on'),220);await show()}
 function msg(t){const m=$('endmsg');m.textContent=t;m.classList.add('on');clearTimeout(msg.h);msg.h=setTimeout(()=>m.classList.remove('on'),1000)}
 const stRO=new ResizeObserver(()=>{if(R.s)show()});stRO.observe($('stage'));
 
@@ -424,16 +470,22 @@ function stroke(x,s,w,h){const P=s.p;if(P.length<2)return;x.save();x.lineCap='ro
 const saveInk=(i)=>{const p=R.pages[i],id=R.s&&R.s.id;clearTimeout(saveInk['h'+i]);saveInk['h'+i]=setTimeout(()=>{if(p&&id)DB.put('ink',p.ink,id+':'+i).catch(e=>errNote('펜 표시 저장 실패 '+(e&&e.message||e)))},300)};
 function setPen(on){R.pen=on;$('rPen').setAttribute('aria-pressed',on);$('pbar').hidden=!on}
 $('rPen').onclick=()=>setPen(!R.pen);
-$('rTwo').onclick=()=>{R.two=!R.two;ls.set('two',R.two);$('rTwo').setAttribute('aria-pressed',R.two);if(R.two&&R.i%2)R.i--;show()};
+function paintModes(){$('modes').querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===R.mode));$('cropChk').checked=R.crop}
+$('rView').onclick=()=>{paintModes();$('viewDlg').hidden=false};$('viewNo').onclick=()=>$('viewDlg').hidden=true;
+$('modes').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;const m=b.dataset.mode;
+  if(m==='two'&&innerWidth<innerHeight)toast('두 쪽 보기는 아이패드를 가로로 두면 더 크게 보여요');
+  R.mode=m;R.two=m==='two';R.seg=0;R.half=false;if(R.two&&R.i%2)R.i--;if(R.s){R.s.mode=m;putScore(R.s)}ls.set('mode',m);paintModes();$('viewDlg').hidden=true;show()});
+$('cropChk').onchange=e=>{R.crop=e.target.checked;ls.set('crop',R.crop);R.seg=0;show()};
 $('pbar').addEventListener('click',e=>{const b=e.target.closest('[data-tool]');if(!b)return;R.tool={t:b.dataset.tool,c:b.dataset.c};$('pbar').querySelectorAll('[data-tool]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
 $('pUndo').onclick=()=>{const u=R.undo.pop();if(!u)return msg('되돌릴 게 없어요');const p=R.pages[u.i];
   if(!p)return;if(u.a==='add'){const k=p.ink.indexOf(u.s);if(k>=0)p.ink.splice(k,1)}else if(u.a==='del')p.ink.splice(Math.min(u.at,p.ink.length),0,u.s);else p.ink=u.old;saveInk(u.i);show()};
-$('pClear').onclick=()=>{[...$('stage').children].forEach(el=>{const i=+el.dataset.i,p=R.pages[i];if(p&&p.ink.length){R.undo.push({a:'clr',i,old:p.ink});p.ink=[];saveInk(i)}});show()};
+$('pClear').onclick=()=>{$('stage').querySelectorAll('.pi').forEach(el=>{const i=+el.dataset.i,p=R.pages[i];if(p&&p.ink.length){R.undo.push({a:'clr',i,old:p.ink});p.ink=[];saveInk(i)}});show()};
 
 /* pointer: draw or turn */
 let ptr=null;
 $('stage').addEventListener('pointerdown',e=>{
-  const el=e.target.closest('.pg');
+  const el=e.target.closest('.pi');
+  if(R.pen&&el&&R.mode==='half'&&R.half){msg('반 쪽 넘기는 중에는 펜을 못 써요');return}
   if(R.pen&&el&&R.pages[+el.dataset.i]){e.preventDefault();const i=+el.dataset.i,p=R.pages[i],r=el.getBoundingClientRect();
     ptr={mode:'draw',id:e.pointerId,el,i,p,r,x:el.querySelector('canvas').getContext('2d')};
     if(R.tool.t!=='er'){ptr.s={t:R.tool.t,c:R.tool.c,w:R.tool.t==='hl'?.022:.0032,p:[]};}addPt(e);el.setPointerCapture?.(e.pointerId);return}
@@ -449,9 +501,10 @@ function endPtr(e){if(!ptr||e.pointerId!==ptr.id)return;const q=ptr;ptr=null;
   if(e.type==='pointercancel')return;
   const dx=e.clientX-q.x0,dy=e.clientY-q.y0;
   if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.3)return go(dx<0?1:-1);
+  if(R.mode==='wide'&&Math.abs(dy)>50&&Math.abs(dy)>Math.abs(dx)*1.3)return go(dy<0?1:-1);
   if(Math.hypot(dx,dy)<12){const w=$('stage').clientWidth,fx=e.clientX/w;if(fx>.62)go(1);else if(fx<.38)go(-1);}}
 $('stage').addEventListener('pointerup',endPtr);$('stage').addEventListener('pointercancel',endPtr);
-addEventListener('keydown',e=>{if($('reader').hidden||!$('jumpDlg').hidden||!$('tocDlg').hidden||e.target.matches('input,select,textarea'))return;
+addEventListener('keydown',e=>{if($('reader').hidden||!$('jumpDlg').hidden||!$('viewDlg').hidden||!$('tocDlg').hidden||e.target.matches('input,select,textarea'))return;
   const onBtn=e.target.closest&&e.target.closest('button');
   if(['ArrowRight','ArrowDown','PageDown'].includes(e.key)||(!onBtn&&[' ','Enter'].includes(e.key))){e.preventDefault();go(1)}
   else if(['ArrowLeft','ArrowUp','PageUp','Backspace'].includes(e.key)){e.preventDefault();go(-1)}

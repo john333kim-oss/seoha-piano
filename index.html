@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" id="vp" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>서하의 피아노 악보</title>
 <meta name="claude:search" content="무료 피아노 악보 보기 앱. PDF나 악보 사진을 넣으면 큰 화면으로 보면서 화면 터치나 블루투스 페달로 쪽을 넘기고, 펜으로 악보에 표시하고, 메트로놈을 켜고, 날마다 연습한 시간을 스티커 달력으로 모을 수 있다. 흰 바탕에 검은 건반 띠와 라즈베리색 강조가 있는 태블릿용 악보 리더.">
 <meta name="theme-color" content="#16151c">
@@ -24,7 +24,7 @@ html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 h1,h2,h3,.jua{font-family:Jua,"Noto Sans KR",sans-serif;font-weight:400;line-height:1.1;margin:0}
 button,input,select{font:inherit;color:inherit}
-button{cursor:pointer;border:0;background:none;min-height:44px;border-radius:12px;padding:0 14px}
+button{cursor:pointer;touch-action:manipulation;border:0;background:none;min-height:44px;border-radius:12px;padding:0 14px}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .btn{background:var(--card);font-weight:600}
 .pri{background:var(--acc);color:#fff;font-weight:700}
@@ -91,6 +91,8 @@ main{max-width:1240px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-le
 .goal button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 
 /* reader */
+#reader *{touch-action:none}#reader .rbar *,#reader .pbar *,#metro *{touch-action:manipulation}
+html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 #reader{position:fixed;inset:0;background:#2a2932;z-index:20;display:flex;flex-direction:column;overflow:hidden;touch-action:manipulation}
 .rbar{position:absolute;left:0;right:0;top:0;z-index:3;display:flex;align-items:center;gap:6px;padding:calc(env(safe-area-inset-top) + 6px) max(10px,env(safe-area-inset-right)) 6px max(10px,env(safe-area-inset-left));background:rgba(22,21,28,.92);color:#fff;transition:transform .2s}
 .rbar.off{transform:translateY(-110%)}
@@ -367,22 +369,27 @@ async function addPractice(id,sec){if(sec<1)return;const k=dkey(),l=logCache[k]|
 /* ---------- reader ---------- */
 const R={s:null,i:0,two:false,pen:false,tool:{t:'pen',c:'#e2456b'},pages:[],undo:[],sec:0,todaySec:0,tick:null,lastT:0,wake:null};
 async function openReader(id){
-  const s=scores.find(x=>x.id===id);if(!s)return;R.s=s;R.pages=new Array(s.pages);R.undo=[];R.i=Math.min(s.last||0,s.pages-1);R.two=ls.get('two',false)&&innerWidth>innerHeight;
-  $('rTitle').textContent=s.title;$('rToc').hidden=!s.toc;$('reader').hidden=false;document.body.style.overflow='hidden';$('rbar').classList.remove('off');setPen(false);$('rTwo').setAttribute('aria-pressed',R.two);
+  if(R.s)return;const s=scores.find(x=>x.id===id);if(!s||!s.pages){toast('이 악보는 아직 준비 중이에요. 잠시 뒤 다시 열어 주세요.');return}R.s=s;R.seq=(R.seq||0)+1;R.pages=new Array(s.pages);R.undo=[];R.i=Math.min(s.last||0,s.pages-1);R.two=ls.get('two',false)&&innerWidth>innerHeight;
+  $('rTitle').textContent=s.title;$('rToc').hidden=!s.toc;$('reader').hidden=false;document.body.style.overflow='hidden';setPen(false);try{if(location.hash!=='#read')location.hash='read'}catch{}$('rTwo').setAttribute('aria-pressed',R.two);
   const l=logCache[dkey()]||await DB.get('log',dkey());R.todaySec=(l&&l.songs[id])||0;R.sec=0;R.lastT=performance.now();
   R.tick=setInterval(tick,1000);tick();wake();
   if(s.bpm)metro.set(s.bpm);
   s.opened=Date.now();DB.put('scores',s);await show();
 }
-async function page(i){if(i<0||i>=R.s.pages)return null;if(!R.pages[i]){const p=await DB.get('pages',R.s.id+':'+i);if(!p)return null;p.url=URL.createObjectURL(p.blob);R.pages[i]=p}return R.pages[i]}
+async function page(i){const s=R.s,arr=R.pages;if(!s||i<0||i>=s.pages)return null;if(!arr[i]){const p=await DB.get('pages',s.id+':'+i);if(!p||R.s!==s)return null;if(!arr[i]){p.url=URL.createObjectURL(p.blob);arr[i]=p}}return arr[i]}
 function tick(){const now=performance.now();if(!document.hidden&&!$('reader').hidden){const d=Math.min(5,(now-R.lastT)/1000);R.sec+=d}R.lastT=now;
   const t=Math.floor(R.todaySec+R.sec);$('rTime').textContent=`${Math.floor(t/60)}:${pad(t%60)}`;if(R.sec>=30)flush()}
 function flush(){const s=Math.floor(R.sec);if(s>0&&R.s){R.sec-=s;R.todaySec+=s;addPractice(R.s.id,s)}}
 async function wake(){try{R.wake=await navigator.wakeLock?.request('screen')}catch{}}
 document.addEventListener('visibilitychange',()=>{R.lastT=performance.now();if(!document.hidden&&!$('reader').hidden)wake();else flush()});
-async function closeReader(){clearInterval(R.tick);flush();try{R.wake?.release()}catch{}R.s.last=R.i;await DB.put('scores',R.s);R.pages.forEach(p=>p&&URL.revokeObjectURL(p.url));
-  $('reader').hidden=true;document.body.style.overflow='';$('stage').innerHTML='';R.s=null;loadLib();if(!$('rec').hidden)renderRec()}
+async function closeReader(){if(!R.s)return;const s=R.s,old=R.pages;clearInterval(R.tick);flush();try{R.wake?.release()}catch{}
+  s.last=R.i;R.s=null;R.pages=[];ptr=null;$('reader').hidden=true;$('metro').hidden=true;$('jumpDlg').hidden=true;$('tocDlg').hidden=true;document.body.style.overflow='';$('stage').innerHTML='';
+  try{if(location.hash==='#read')history.replaceState(null,'',location.pathname+location.search)}catch{}
+  try{await DB.put('scores',s)}catch(e){console.warn(e)}
+  setTimeout(()=>old.forEach(p=>p&&URL.revokeObjectURL(p.url)),1000);
+  loadLib();if(!$('rec').hidden)renderRec()}
 $('rBack').onclick=closeReader;
+addEventListener('hashchange',()=>{if(location.hash!=='#read'&&R.s)closeReader()});
 $('rPage').onclick=()=>{const n=R.s.pages;$('jumpR').max=n;$('jumpR').value=R.i+1;$('jumpN').value=R.i+1;$('jumpDlg').hidden=false};
 $('jumpR').oninput=e=>$('jumpN').value=e.target.value;$('jumpN').oninput=e=>{const v=parseInt(e.target.value);if(v)$('jumpR').value=v};
 $('jumpNo').onclick=()=>$('jumpDlg').hidden=true;
@@ -392,14 +399,16 @@ $('tocL').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!
 $('jumpForm').onsubmit=e=>{e.preventDefault();const v=Math.max(1,Math.min(R.s.pages,parseInt($('jumpN').value)||1));R.i=v-1;if(R.two&&R.i%2)R.i--;$('jumpDlg').hidden=true;show()};
 const step=()=>R.two?2:1;
 async function show(){
-  const st=$('stage'),n=R.two?2:1,list=[];for(let k=0;k<n;k++){const p=await page(R.i+k);if(p)list.push([R.i+k,p])}
+  if(!R.s)return;const my=R.rq=(R.rq||0)+1,s=R.s,i0=R.i;
+  const st=$('stage'),n=R.two?2:1,list=[];for(let k=0;k<n;k++){const p=await page(i0+k);if(p)list.push([i0+k,p])}
+  if(my!==R.rq||R.s!==s)return;
   const cs=getComputedStyle(st),W=st.clientWidth-8,H=st.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom)-8;
   st.innerHTML=list.map(([i])=>`<div class="pg" data-i="${i}"><img alt="${i+1}쪽"><canvas></canvas></div>`).join('');
   [...st.children].forEach((el,k)=>{const p=list[k][1],sc=Math.min((W/list.length-4)/p.w,H/p.h);el.style.width=p.w*sc+'px';el.style.height=p.h*sc+'px';el.querySelector('img').src=p.url;drawInk(el,p)});
-  $('rPage').textContent=R.two&&list.length>1?`${R.i+1}-${R.i+2} / ${R.s.pages}`:`${R.i+1} / ${R.s.pages}`;
-  page(R.i+n);page(R.i+n+1);
+  $('rPage').textContent=R.two&&list.length>1?`${i0+1}-${i0+2} / ${s.pages}`:`${i0+1} / ${s.pages}`;
+  page(i0+n);page(i0+n+1);
 }
-async function go(d){const ni=R.i+d*step();
+async function go(d){if(!R.s)return;const ni=R.i+d*step();
   if(ni>=R.s.pages){msg('마지막 쪽이에요');return}if(ni<0){if(R.i>0){R.i=0;show()}else msg('첫 쪽이에요');return}
   R.i=ni;const f=$(d>0?'fr':'fl');f.classList.add('on');setTimeout(()=>f.classList.remove('on'),220);await show()}
 function msg(t){const m=$('endmsg');m.textContent=t;m.classList.add('on');clearTimeout(msg.h);msg.h=setTimeout(()=>m.classList.remove('on'),1000)}
@@ -410,19 +419,19 @@ function drawInk(el,p){const c=el.querySelector('canvas'),dpr=devicePixelRatio||
 function stroke(x,s,w,h){const P=s.p;if(P.length<2)return;x.save();x.lineCap='round';x.lineJoin='round';x.strokeStyle=s.c;x.lineWidth=s.w*w;x.globalAlpha=s.t==='hl'?.35:1;if(s.t==='hl')x.globalCompositeOperation='multiply';
   x.beginPath();x.moveTo(P[0]*w,P[1]*h);if(P.length===2)x.lineTo(P[0]*w+.1,P[1]*h);for(let i=2;i<P.length;i+=2)x.lineTo(P[i]*w,P[i+1]*h);x.stroke();x.restore()}
 const saveInk=(i)=>{clearTimeout(saveInk['h'+i]);saveInk['h'+i]=setTimeout(()=>{const p=R.pages[i];if(p&&R.s)DB.put('pages',{blob:p.blob,w:p.w,h:p.h,ink:p.ink},R.s.id+':'+i)},400)};
-function setPen(on){R.pen=on;$('rPen').setAttribute('aria-pressed',on);$('pbar').hidden=!on;if(on)$('rbar').classList.remove('off')}
+function setPen(on){R.pen=on;$('rPen').setAttribute('aria-pressed',on);$('pbar').hidden=!on}
 $('rPen').onclick=()=>setPen(!R.pen);
 $('rTwo').onclick=()=>{R.two=!R.two;ls.set('two',R.two);$('rTwo').setAttribute('aria-pressed',R.two);if(R.two&&R.i%2)R.i--;show()};
 $('pbar').addEventListener('click',e=>{const b=e.target.closest('[data-tool]');if(!b)return;R.tool={t:b.dataset.tool,c:b.dataset.c};$('pbar').querySelectorAll('[data-tool]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
 $('pUndo').onclick=()=>{const u=R.undo.pop();if(!u)return msg('되돌릴 게 없어요');const p=R.pages[u.i];
-  if(u.a==='add')p.ink.splice(p.ink.indexOf(u.s),1);else if(u.a==='del')p.ink.splice(Math.min(u.at,p.ink.length),0,u.s);else p.ink=u.old;saveInk(u.i);show()};
-$('pClear').onclick=()=>{[...$('stage').children].forEach(el=>{const i=+el.dataset.i,p=R.pages[i];if(p.ink.length){R.undo.push({a:'clr',i,old:p.ink});p.ink=[];saveInk(i)}});show()};
+  if(!p)return;if(u.a==='add'){const k=p.ink.indexOf(u.s);if(k>=0)p.ink.splice(k,1)}else if(u.a==='del')p.ink.splice(Math.min(u.at,p.ink.length),0,u.s);else p.ink=u.old;saveInk(u.i);show()};
+$('pClear').onclick=()=>{[...$('stage').children].forEach(el=>{const i=+el.dataset.i,p=R.pages[i];if(p&&p.ink.length){R.undo.push({a:'clr',i,old:p.ink});p.ink=[];saveInk(i)}});show()};
 
 /* pointer: draw or turn */
 let ptr=null;
 $('stage').addEventListener('pointerdown',e=>{
   const el=e.target.closest('.pg');
-  if(R.pen&&el){e.preventDefault();const i=+el.dataset.i,p=R.pages[i],r=el.getBoundingClientRect();
+  if(R.pen&&el&&R.pages[+el.dataset.i]){e.preventDefault();const i=+el.dataset.i,p=R.pages[i],r=el.getBoundingClientRect();
     ptr={mode:'draw',id:e.pointerId,el,i,p,r,x:el.querySelector('canvas').getContext('2d')};
     if(R.tool.t!=='er'){ptr.s={t:R.tool.t,c:R.tool.c,w:R.tool.t==='hl'?.022:.0032,p:[]};}addPt(e);el.setPointerCapture?.(e.pointerId);return}
   ptr={mode:'nav',id:e.pointerId,x0:e.clientX,y0:e.clientY,t0:Date.now()};
@@ -433,14 +442,15 @@ function addPt(e){const {r,p}=ptr,x=(e.clientX-r.left)/r.width,y=(e.clientY-r.to
   if(P.length>=4){cx.save();cx.lineCap='round';cx.strokeStyle=ptr.s.c;cx.lineWidth=ptr.s.w*w;cx.globalAlpha=ptr.s.t==='hl'?.35:1;cx.beginPath();cx.moveTo(P[P.length-4]*w,P[P.length-3]*h);cx.lineTo(x*w,y*h);cx.stroke();cx.restore()}}
 $('stage').addEventListener('pointermove',e=>{if(ptr&&ptr.mode==='draw'&&e.pointerId===ptr.id){(e.getCoalescedEvents?.()||[e]).forEach(addPt)}});
 function endPtr(e){if(!ptr||e.pointerId!==ptr.id)return;const q=ptr;ptr=null;
-  if(q.mode==='draw'){if(q.s&&q.s.p.length){q.p.ink.push(q.s);R.undo.push({a:'add',i:q.i,s:q.s});drawInk(q.el,q.p);saveInk(q.i)}return}
+  if(q.mode==='draw'){if(q.s&&q.s.p.length&&q.el.isConnected){q.p.ink.push(q.s);R.undo.push({a:'add',i:q.i,s:q.s});drawInk(q.el,q.p);saveInk(q.i)}return}
   if(e.type==='pointercancel')return;
   const dx=e.clientX-q.x0,dy=e.clientY-q.y0;
   if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.3)return go(dx<0?1:-1);
-  if(Math.hypot(dx,dy)<12){const w=$('stage').clientWidth,fx=e.clientX/w;if(fx>.62)go(1);else if(fx<.38)go(-1);else if(!R.pen)$('rbar').classList.toggle('off')}}
+  if(Math.hypot(dx,dy)<12){const w=$('stage').clientWidth,fx=e.clientX/w;if(fx>.62)go(1);else if(fx<.38)go(-1);}}
 $('stage').addEventListener('pointerup',endPtr);$('stage').addEventListener('pointercancel',endPtr);
 addEventListener('keydown',e=>{if($('reader').hidden||!$('jumpDlg').hidden||!$('tocDlg').hidden||e.target.matches('input,select,textarea'))return;
-  if(['ArrowRight','ArrowDown','PageDown',' ','Enter'].includes(e.key)){e.preventDefault();go(1)}
+  const onBtn=e.target.closest&&e.target.closest('button');
+  if(['ArrowRight','ArrowDown','PageDown'].includes(e.key)||(!onBtn&&[' ','Enter'].includes(e.key))){e.preventDefault();go(1)}
   else if(['ArrowLeft','ArrowUp','PageUp','Backspace'].includes(e.key)){e.preventDefault();go(-1)}
   else if(e.key==='Escape')closeReader()});
 
@@ -538,8 +548,20 @@ async function loadBuiltins(){
   if(todo.length)toast(`기본 악보 ${todo.length}곡을 넣었어요`);
   return true}
 
+/* ---------- no pinch / double-tap zoom (iPad zoom pushed the toolbar off screen) ---------- */
+for(const ev of['gesturestart','gesturechange','gestureend'])document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
+document.addEventListener('touchmove',e=>{if(e.touches.length>1||(e.scale&&e.scale!==1))e.preventDefault()},{passive:false});
+let lastTouch=0;document.addEventListener('touchend',e=>{const t=Date.now();if(t-lastTouch<320&&e.target.closest('#stage'))e.preventDefault();lastTouch=t},{passive:false});
+function unzoom(){const vv=window.visualViewport;if(!vv||vv.scale<=1.01)return;const m=$('vp'),c=m.content;m.content=c.replace('initial-scale=1,','initial-scale=1.0001,');setTimeout(()=>{m.content=c;scrollTo(0,0)},60)}
+window.visualViewport?.addEventListener('resize',()=>setTimeout(unzoom,300));
+
+/* ---------- errors: show a short note instead of failing silently ---------- */
+const errNote=m=>{const t=String(m||'').slice(0,120);try{const a=ls.get('errs',[]);a.push([new Date().toLocaleString(),t]);ls.set('errs',a.slice(-20))}catch{}toast('잠깐 문제가 생겼어요: '+t,4000)};
+addEventListener('error',e=>errNote(e.message));addEventListener('unhandledrejection',e=>errNote(e.reason&&(e.reason.message||e.reason)));
+
 /* ---------- boot ---------- */
 (async()=>{
+  try{if(location.hash==='#read')history.replaceState(null,'',location.pathname+location.search)}catch{}
   await DB.open();
   await loadLib();
   const ok=await loadBuiltins();

@@ -274,9 +274,9 @@ function drawKeys(){
 const keysRO=new ResizeObserver(drawKeys);keysRO.observe($('keys'));
 
 /* ---------- storage (IndexedDB with memory fallback) ---------- */
-const DB={db:null,mem:{scores:new Map(),pages:new Map(),log:new Map()},
-  open(){return new Promise(res=>{try{const r=indexedDB.open('seoha-piano',1);
-    r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('scores',{keyPath:'id'});d.createObjectStore('pages');d.createObjectStore('log')};
+const DB={db:null,mem:{scores:new Map(),pages:new Map(),log:new Map(),ink:new Map()},
+  open(){return new Promise(res=>{try{const r=indexedDB.open('seoha-piano',2);
+    r.onupgradeneeded=()=>{const d=r.result,n=d.objectStoreNames;if(!n.contains('scores'))d.createObjectStore('scores',{keyPath:'id'});if(!n.contains('pages'))d.createObjectStore('pages');if(!n.contains('log'))d.createObjectStore('log');if(!n.contains('ink'))d.createObjectStore('ink')};
     r.onsuccess=()=>{DB.db=r.result;res(true)};r.onerror=()=>res(false);}catch{res(false)}})},
   req(store,mode,fn){if(!DB.db)return Promise.resolve(fn(null,DB.mem[store]));
     return new Promise((res,rej)=>{const t=DB.db.transaction(store,mode),s=t.objectStore(store),r=fn(s);t.oncomplete=()=>res(r&&'result' in r?r.result:r);t.onerror=()=>rej(t.error)})},
@@ -289,9 +289,11 @@ const DB={db:null,mem:{scores:new Map(),pages:new Map(),log:new Map()},
 
 /* ---------- library ---------- */
 let scores=[];const urls=new Map();
-const thumbUrl=s=>{if(!s.thumb)return'';if(!urls.has(s.id))urls.set(s.id,URL.createObjectURL(s.thumb));return urls.get(s.id)};
+const thumbUrl=s=>{if(!s.thumb)return'';if(typeof s.thumb==='string')return s.thumb;if(!urls.has(s.id))urls.set(s.id,URL.createObjectURL(s.thumb));return urls.get(s.id)};
+const blobToData=b=>new Promise(res=>{const f=new FileReader();f.onload=()=>res(f.result);f.onerror=()=>res('');f.readAsDataURL(b)});
+const putScore=async s=>{try{await DB.put('scores',s)}catch(e){console.warn(e)}};
 function ago(t){if(!t)return'아직 안 열어 봤어요';const d=Math.floor((Date.now()-t)/864e5);return d<1?'오늘 연습':d===1?'어제 연습':d+'일 전 연습'}
-async function loadLib(){scores=(await DB.all('scores')).sort((a,b)=>(b.opened||0)-(a.opened||0)||(!!b.builtin-!!a.builtin)*0||(a.builtin&&b.builtin?(a.level-b.level)||(a.ord-b.ord):(b.created-a.created)));renderLib()}
+async function loadLib(){const all=await DB.all('scores');for(const s of all)if(s.thumb&&typeof s.thumb!=='string'){const d=await blobToData(s.thumb);if(d){s.thumb=d;urls.delete(s.id);putScore(s)}}scores=all.sort((a,b)=>(b.opened||0)-(a.opened||0)||(!!b.builtin-!!a.builtin)*0||(a.builtin&&b.builtin?(a.level-b.level)||(a.ord-b.ord):(b.created-a.created)));renderLib()}
 let lvF=ls.get('lvF','all');const LV=[['all','전체'],['book','바이엘 교본'],['1','1학년'],['2','2학년'],['3','3학년'],['mine','내가 넣은 악보']];
 function renderChips(){$('lvs').innerHTML=LV.map(([k,t])=>`<button data-lv="${k}" aria-pressed="${k===lvF}">${t}</button>`).join('')}
 $('lvs').addEventListener('click',e=>{const b=e.target.closest('[data-lv]');if(!b)return;lvF=b.dataset.lv;ls.set('lvF',lvF);renderChips();renderLib()});renderChips();
@@ -323,7 +325,7 @@ async function* pdfPages(f){const lib=await getPdf(),doc=await lib.getDocument({
   for(let i=1;i<=doc.numPages;i++){const pg=await doc.getPage(i),v1=pg.getViewport({scale:1}),sc=Math.min(3,2000/Math.max(v1.width,v1.height)),vp=pg.getViewport({scale:sc});
     const c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
     await pg.render({canvasContext:x,viewport:vp}).promise;yield{blob:await toBlob(c),w:c.width,h:c.height,c,i,n:doc.numPages}}}
-async function makeThumb(c){const t=canvasFrom(c,c.width,c.height,420,false);return toBlob(t,.8)}
+async function makeThumb(c){const t=canvasFrom(c,c.width,c.height,320,false);return t.toDataURL('image/jpeg',.75)}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 let addTarget=null;
@@ -356,11 +358,11 @@ $('addForm').addEventListener('submit',async e=>{e.preventDefault();if(busy)retu
 let moreS=null;
 function openMore(id){moreS=scores.find(s=>s.id===id);if(!moreS)return;$('moreH').textContent=moreS.title;$('rename').value=moreS.title;$('moreSrc').textContent=moreS.src?'출처: '+moreS.src:'';$('moreDlg').hidden=false}
 $('moreCancel').onclick=()=>$('moreDlg').hidden=true;
-$('moreSave').onclick=async()=>{const t=$('rename').value.trim();if(t){moreS.title=t;await DB.put('scores',moreS)}$('moreDlg').hidden=true;loadLib()};
+$('moreSave').onclick=async()=>{const t=$('rename').value.trim();if(t){moreS.title=t;await putScore(moreS)}$('moreDlg').hidden=true;loadLib()};
 $('moreAdd').onclick=()=>{$('moreDlg').hidden=true;openAdd(moreS)};
 function ask(h,p){return new Promise(r=>{$('askH').textContent=h;$('askP').textContent=p;$('askDlg').hidden=false;$('askYes').onclick=()=>{$('askDlg').hidden=true;r(true)};$('askNo').onclick=()=>{$('askDlg').hidden=true;r(false)}})}
 $('moreDel').onclick=async()=>{$('moreDlg').hidden=true;if(!await ask('악보를 지울까요?',`"${moreS.title}"와 펜으로 쓴 표시가 모두 지워져요. 연습 기록은 남아요.`))return;
-  for(let i=0;i<moreS.pages;i++)await DB.del('pages',moreS.id+':'+i);await DB.del('scores',moreS.id);urls.delete(moreS.id);if(moreS.builtin)ls.set('gone',[...ls.get('gone',[]),moreS.id]);loadLib();toast('지웠어요')};
+  for(let i=0;i<moreS.pages;i++){await DB.del('pages',moreS.id+':'+i);DB.del('ink',moreS.id+':'+i).catch(()=>{})}await DB.del('scores',moreS.id);urls.delete(moreS.id);if(moreS.builtin)ls.set('gone',[...ls.get('gone',[]),moreS.id]);loadLib();toast('지웠어요')};
 
 /* ---------- practice log ---------- */
 const logCache={};
@@ -374,9 +376,9 @@ async function openReader(id){
   const l=logCache[dkey()]||await DB.get('log',dkey());R.todaySec=(l&&l.songs[id])||0;R.sec=0;R.lastT=performance.now();
   R.tick=setInterval(tick,1000);tick();wake();
   if(s.bpm)metro.set(s.bpm);
-  s.opened=Date.now();DB.put('scores',s);await show();
+  s.opened=Date.now();putScore(s);await show();
 }
-async function page(i){const s=R.s,arr=R.pages;if(!s||i<0||i>=s.pages)return null;if(!arr[i]){const p=await DB.get('pages',s.id+':'+i);if(!p||R.s!==s)return null;if(!arr[i]){p.url=URL.createObjectURL(p.blob);arr[i]=p}}return arr[i]}
+async function page(i){const s=R.s,arr=R.pages;if(!s||i<0||i>=s.pages)return null;if(!arr[i]){const p=await DB.get('pages',s.id+':'+i);if(!p||R.s!==s)return null;try{const ink=await DB.get('ink',s.id+':'+i);if(Array.isArray(ink))p.ink=ink}catch{}p.ink=p.ink||[];if(!arr[i]){p.url=URL.createObjectURL(p.blob);arr[i]=p}}return arr[i]}
 function tick(){const now=performance.now();if(!document.hidden&&!$('reader').hidden){const d=Math.min(5,(now-R.lastT)/1000);R.sec+=d}R.lastT=now;
   const t=Math.floor(R.todaySec+R.sec);$('rTime').textContent=`${Math.floor(t/60)}:${pad(t%60)}`;if(R.sec>=30)flush()}
 function flush(){const s=Math.floor(R.sec);if(s>0&&R.s){R.sec-=s;R.todaySec+=s;addPractice(R.s.id,s)}}
@@ -385,8 +387,9 @@ document.addEventListener('visibilitychange',()=>{R.lastT=performance.now();if(!
 async function closeReader(){if(!R.s)return;const s=R.s,old=R.pages;clearInterval(R.tick);flush();try{R.wake?.release()}catch{}
   s.last=R.i;R.s=null;R.pages=[];ptr=null;$('reader').hidden=true;$('metro').hidden=true;$('jumpDlg').hidden=true;$('tocDlg').hidden=true;document.body.style.overflow='';$('stage').innerHTML='';
   try{if(location.hash==='#read')history.replaceState(null,'',location.pathname+location.search)}catch{}
-  try{await DB.put('scores',s)}catch(e){console.warn(e)}
+  await putScore(s);
   setTimeout(()=>old.forEach(p=>p&&URL.revokeObjectURL(p.url)),1000);
+  if(R.reloadAfter){location.reload();return}
   loadLib();if(!$('rec').hidden)renderRec()}
 $('rBack').onclick=closeReader;
 addEventListener('hashchange',()=>{if(location.hash!=='#read'&&R.s)closeReader()});
@@ -418,7 +421,7 @@ const stRO=new ResizeObserver(()=>{if(R.s)show()});stRO.observe($('stage'));
 function drawInk(el,p){const c=el.querySelector('canvas'),dpr=devicePixelRatio||1,w=el.clientWidth,h=el.clientHeight;c.width=w*dpr;c.height=h*dpr;const x=c.getContext('2d');x.scale(dpr,dpr);p.ink.forEach(s=>stroke(x,s,w,h))}
 function stroke(x,s,w,h){const P=s.p;if(P.length<2)return;x.save();x.lineCap='round';x.lineJoin='round';x.strokeStyle=s.c;x.lineWidth=s.w*w;x.globalAlpha=s.t==='hl'?.35:1;if(s.t==='hl')x.globalCompositeOperation='multiply';
   x.beginPath();x.moveTo(P[0]*w,P[1]*h);if(P.length===2)x.lineTo(P[0]*w+.1,P[1]*h);for(let i=2;i<P.length;i+=2)x.lineTo(P[i]*w,P[i+1]*h);x.stroke();x.restore()}
-const saveInk=(i)=>{clearTimeout(saveInk['h'+i]);saveInk['h'+i]=setTimeout(()=>{const p=R.pages[i];if(p&&R.s)DB.put('pages',{blob:p.blob,w:p.w,h:p.h,ink:p.ink},R.s.id+':'+i)},400)};
+const saveInk=(i)=>{const p=R.pages[i],id=R.s&&R.s.id;clearTimeout(saveInk['h'+i]);saveInk['h'+i]=setTimeout(()=>{if(p&&id)DB.put('ink',p.ink,id+':'+i).catch(e=>errNote('펜 표시 저장 실패 '+(e&&e.message||e)))},300)};
 function setPen(on){R.pen=on;$('rPen').setAttribute('aria-pressed',on);$('pbar').hidden=!on}
 $('rPen').onclick=()=>setPen(!R.pen);
 $('rTwo').onclick=()=>{R.two=!R.two;ls.set('two',R.two);$('rTwo').setAttribute('aria-pressed',R.two);if(R.two&&R.i%2)R.i--;show()};
@@ -567,7 +570,9 @@ addEventListener('error',e=>errNote(e.message));addEventListener('unhandledrejec
   const ok=await loadBuiltins();
   if(!ok&&(!ls.get('seeded',false)||!DB.db)&&!(await DB.all('scores')).length){try{await document.fonts?.load('56px "Noto Sans KR"')}catch{}await seed();ls.set('seeded',true)}
   await loadLib();
-  try{if('serviceWorker' in navigator&&location.protocol==='https:'&&window.top===window.self)navigator.serviceWorker.register('sw.js')}catch{}
+  try{if('serviceWorker' in navigator&&location.protocol==='https:'&&window.top===window.self){const had=!!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js').then(g=>g.update()).catch(()=>{});
+    navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had)return;if(R.s)R.reloadAfter=true;else location.reload()})}}catch{}
 })();
 }
 </script>

@@ -101,7 +101,9 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .rbar button[aria-pressed=true]{background:var(--acc)}
 .rbar .pn,.rbar .tm{font-variant-numeric:tabular-nums;font-size:15px;color:#dcd8e4;white-space:nowrap}
 .lbl{font-size:14px;font-weight:600}
-#stage{flex:1;padding:calc(env(safe-area-inset-top) + 58px) 0 env(safe-area-inset-bottom);display:flex;align-items:center;justify-content:center;gap:4px;user-select:none;-webkit-user-select:none;touch-action:none}
+#stage{flex:1;padding:calc(env(safe-area-inset-top) + 58px) 0 env(safe-area-inset-bottom);display:flex;align-items:center;justify-content:center;gap:4px;user-select:none;-webkit-user-select:none;touch-action:none;position:relative;overflow:hidden}
+.zreset{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 18px);transform:translateX(-50%);z-index:6;padding:10px 20px;border-radius:999px;background:rgba(20,20,30,.82);color:#fff;font-size:16px;font-weight:600;touch-action:manipulation}
+.sl{transform-origin:0 0;flex:none;align-self:stretch;width:100%;display:flex;align-items:center;justify-content:center;gap:4px}.sl.old{position:absolute;pointer-events:none}
 .pg{position:relative;background:#fff;box-shadow:0 4px 24px rgba(0,0,0,.4);overflow:hidden;flex:none}
 .pi{position:absolute}
 .pi img{width:100%;height:100%;display:block;pointer-events:none}
@@ -189,6 +191,7 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
   <div id="stage"></div>
   <div class="flash l" id="fl"></div><div class="flash r" id="fr"></div>
   <div class="endmsg" id="endmsg"></div>
+  <button id="zReset" class="zreset" hidden>원래 크기로</button>
   <div class="pbar" id="pbar" hidden>
     <button data-tool="pen" data-c="#e2456b" aria-pressed="true"><span class="dot" style="background:#e2456b"></span></button>
     <button data-tool="pen" data-c="#2563eb"><span class="dot" style="background:#2563eb"></span></button>
@@ -432,7 +435,7 @@ function midCut(an){const m=an.crop.y+an.crop.h/2;let best=m,bd=1;for(const g of
 function view(i,p,cut,sc){const W=p.w*sc,H=p.h*sc,g=document.createElement('div');g.className='pg';g.style.width=cut.w*W+'px';g.style.height=cut.h*H+'px';
   const pi=document.createElement('div');pi.className='pi';pi.dataset.i=i;Object.assign(pi.style,{width:W+'px',height:H+'px',left:-cut.x*W+'px',top:-cut.y*H+'px'});
   const im=document.createElement('img');im.src=p.url;im.alt=(i+1)+'쪽';pi.append(im,document.createElement('canvas'));g.append(pi);return g}
-async function show(){
+async function show(dir){
   if(!R.s)return;const my=R.rq=(R.rq||0)+1,s=R.s,i0=R.i,N=s.pages;
   const st=$('stage'),cs=getComputedStyle(st),W=st.clientWidth-8,H=st.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom)-8;
   const A=async i=>{const p=await page(i);if(!p)return null;return[i,p,R.crop?await analyze(p):FULL]};
@@ -450,16 +453,25 @@ async function show(){
     nodes=list.map(([i,p,an])=>view(i,p,an.crop,Math.min((W/list.length-4)/(an.crop.w*p.w),H/(an.crop.h*p.h))));
     if(list.length>1)label=`${i0+1}-${i0+2} / ${N}`}
   if(my!==R.rq||R.s!==s)return;
-  st.replaceChildren(...nodes);st.querySelectorAll('.pi').forEach(pi=>{const p=R.pages[+pi.dataset.i];if(p)drawInk(pi,p)});
+  const box=document.createElement('div');box.className='sl';box.append(...nodes);
+  zSet(1,0,0);Z.el=box;
+  (R.anims||[]).forEach(a=>a.finish());R.anims=[];st.querySelectorAll('.sl.old').forEach(o=>o.remove());
+  const old=st.querySelector('.sl'),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  if(dir&&old&&!still){Object.assign(old.style,{left:old.offsetLeft+'px',top:old.offsetTop+'px',width:old.offsetWidth+'px',height:old.offsetHeight+'px'});old.classList.add('old');
+    st.replaceChildren(old,box);const o={duration:260,easing:'cubic-bezier(.25,.8,.3,1)'};
+    const a1=old.animate([{transform:'translateX(0)'},{transform:`translateX(${-dir*100}%)`}],o),a2=box.animate([{transform:`translateX(${dir*100}%)`},{transform:'translateX(0)'}],o);
+    R.anims=[a1,a2];a1.onfinish=()=>old.remove()}
+  else st.replaceChildren(box);st.querySelectorAll('.pi').forEach(pi=>{const p=R.pages[+pi.dataset.i];if(p)drawInk(pi,p)});
   $('rPage').textContent=label;
   for(const j of[i0+1,i0+2])page(j).then(p=>{if(p&&R.crop)analyze(p)});
 }
-async function go(d){if(!R.s)return;const N=R.s.pages;let ok=true;
+function go(d){const s=R.s;R.gq=(R.gq||Promise.resolve()).then(()=>R.s===s&&go1(d)).catch(e=>errNote('쪽 넘기기 오류 '+(e&&e.message||e)));return R.gq}
+async function go1(d){if(!R.s)return;const N=R.s.pages;let ok=true;
   if(R.mode==='wide'){if(d>0){if(R.seg<R.segN-1)R.seg++;else if(R.i<N-1){R.i++;R.seg=0}else ok=false}else{if(R.seg>0)R.seg--;else if(R.i>0){R.i--;R.seg=-1}else ok=false}}
   else if(R.mode==='half'){if(d>0){if(R.half){R.i++;R.half=false}else if(R.i<N-1)R.half=true;else ok=false}else{if(R.half)R.half=false;else if(R.i>0)R.i--;else ok=false}}
   else{const ni=R.i+d*step();if(ni>=N)ok=false;else if(ni<0){if(R.i>0)R.i=0;else ok=false}else R.i=ni}
   if(!ok){msg(d>0?'마지막이에요':'처음이에요');return}
-  const f=$(d>0?'fr':'fl');f.classList.add('on');setTimeout(()=>f.classList.remove('on'),220);await show()}
+  const f=$(d>0?'fr':'fl');f.classList.add('on');setTimeout(()=>f.classList.remove('on'),220);await show(d)}
 function msg(t){const m=$('endmsg');m.textContent=t;m.classList.add('on');clearTimeout(msg.h);msg.h=setTimeout(()=>m.classList.remove('on'),1000)}
 const stRO=new ResizeObserver(()=>{if(R.s)show()});stRO.observe($('stage'));
 
@@ -503,6 +515,40 @@ function endPtr(e){if(!ptr||e.pointerId!==ptr.id)return;const q=ptr;ptr=null;
   if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.3)return go(dx<0?1:-1);
   if(R.mode==='wide'&&Math.abs(dy)>50&&Math.abs(dy)>Math.abs(dx)*1.3)return go(dy<0?1:-1);
   if(Math.hypot(dx,dy)<12){const w=$('stage').clientWidth,fx=e.clientX/w;if(fx>.62)go(1);else if(fx<.38)go(-1);}}
+/* zoom: two-finger pinch on the score only; bars stay put */
+const Z={s:1,x:0,y:0,el:null,pts:new Map,pin:null,pan:null,lastTap:0};
+function zApply(anim){const el=Z.el;if(!el||!el.isConnected)return;el.style.transition=anim?'transform .28s cubic-bezier(.25,.8,.3,1)':'none';
+  el.style.transform=Z.s===1&&!Z.x&&!Z.y?'':`translate(${Z.x}px,${Z.y}px) scale(${Z.s})`;$('zReset').hidden=Z.s<=1.01}
+function zSet(s,x,y,anim){Z.s=s;Z.x=x;Z.y=y;zApply(anim)}
+function zBox(){const el=Z.el;let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const k of el.children){a=Math.min(a,k.offsetLeft-el.offsetLeft);b=Math.min(b,k.offsetTop-el.offsetTop);c=Math.max(c,k.offsetLeft-el.offsetLeft+k.offsetWidth);d=Math.max(d,k.offsetTop-el.offsetTop+k.offsetHeight)}
+  return{bx:a,by:b,bw:c-a,bh:d-b,cw:el.offsetWidth,ch:el.offsetHeight}}
+function zClamp(anim){if(!Z.el)return;if(Z.s<=1.04)return zSet(1,0,0,anim);Z.s=Math.min(Z.s,5);const{bx,by,bw,bh,cw,ch}=zBox(),s=Z.s;
+  const fit=(v,b,bs,c)=>bs*s<=c?(c-bs*s)/2-b*s:Math.min(-b*s,Math.max(c-(b+bs)*s,v));zSet(s,fit(Z.x,bx,bw,cw),fit(Z.y,by,bh,ch),anim)}
+function zLocal(cx,cy){const st=$('stage').getBoundingClientRect(),el=Z.el;return[cx-st.left-el.offsetLeft,cy-st.top-el.offsetTop]}
+function zAround(cx,cy,ns,anim){const[lx,ly]=zLocal(cx,cy),k=ns/Z.s;Z.x=lx-(lx-Z.x)*k;Z.y=ly-(ly-Z.y)*k;Z.s=ns;anim?zClamp(true):zApply(false)}
+$('zReset').onclick=()=>zSet(1,0,0,true);
+const stg=$('stage');
+stg.addEventListener('pointerdown',e=>{if(!Z.el)return;Z.pts.set(e.pointerId,[e.clientX,e.clientY]);
+  if(Z.pts.size===2){e.stopImmediatePropagation();if(ptr&&ptr.mode==='draw'&&ptr.el.isConnected)drawInk(ptr.el,ptr.p);ptr=null;Z.pan=null;
+    const[[x1,y1],[x2,y2]]=[...Z.pts.values()];Z.pin={d0:Math.hypot(x2-x1,y2-y1)||1,s0:Z.s,mx:(x1+x2)/2,my:(y1+y2)/2,x0:Z.x,y0:Z.y};return}
+  if(Z.pts.size>2){e.stopImmediatePropagation();return}
+  if(Z.s>1.01&&!R.pen){e.stopImmediatePropagation();Z.pan={id:e.pointerId,cx:e.clientX,cy:e.clientY,x0:Z.x,y0:Z.y,moved:false}}},true);
+stg.addEventListener('pointermove',e=>{if(!Z.pts.has(e.pointerId))return;Z.pts.set(e.pointerId,[e.clientX,e.clientY]);
+  if(Z.pin&&Z.pts.size>=2){e.stopImmediatePropagation();const[[x1,y1],[x2,y2]]=[...Z.pts.values()],p=Z.pin;
+    const ns=Math.max(.7,Math.min(6,p.s0*Math.hypot(x2-x1,y2-y1)/p.d0)),[lx,ly]=zLocal(p.mx,p.my),[nx,ny]=zLocal((x1+x2)/2,(y1+y2)/2);
+    Z.s=ns;Z.x=nx-(lx-p.x0)*ns/p.s0;Z.y=ny-(ly-p.y0)*ns/p.s0;zApply(false);return}
+  if(Z.pan&&e.pointerId===Z.pan.id){e.stopImmediatePropagation();const dx=e.clientX-Z.pan.cx,dy=e.clientY-Z.pan.cy;if(Math.hypot(dx,dy)>8)Z.pan.moved=true;Z.x=Z.pan.x0+dx;Z.y=Z.pan.y0+dy;zApply(false)}},true);
+function zEnd(e){if(Z.ign&&Z.ign.delete(e.pointerId)){Z.pts.delete(e.pointerId);e.stopImmediatePropagation();return}if(!Z.pts.delete(e.pointerId))return;
+  if(Z.pin){e.stopImmediatePropagation();if(Z.pts.size<2){Z.pin=null;Z.ign=new Set(Z.pts.keys());zClamp(true)}return}
+  if(Z.pan&&e.pointerId===Z.pan.id){e.stopImmediatePropagation();const q=Z.pan;Z.pan=null;
+    if(q.moved||e.type==='pointercancel')return zClamp(true);
+    const now=Date.now();if(now-Z.lastTap<320){Z.lastTap=0;return zSet(1,0,0,true)}Z.lastTap=now;
+    const fx=e.clientX/stg.clientWidth;if(fx>.85)go(1);else if(fx<.15)go(-1)}}
+stg.addEventListener('pointerup',zEnd,true);stg.addEventListener('pointercancel',zEnd,true);
+stg.addEventListener('wheel',e=>{if(!e.ctrlKey||!Z.el)return;e.preventDefault();zAround(e.clientX,e.clientY,Math.max(1,Math.min(5,Z.s*Math.exp(-e.deltaY/200))),false);clearTimeout(Z.wt);Z.wt=setTimeout(()=>zClamp(true),150)},{passive:false});
+/* double-tap in the middle of the score (not zoomed, no pen) zooms in there */
+stg.addEventListener('pointerup',e=>{if(R.pen||Z.s>1.01||Z.pin||e.pointerType==='mouse')return;const fx=e.clientX/stg.clientWidth;if(fx<.38||fx>.62){Z.dt=null;return}const now=Date.now();
+  if(Z.dt&&now-Z.dt.t<300&&Math.hypot(e.clientX-Z.dt.x,e.clientY-Z.dt.y)<30){Z.dt=null;zAround(e.clientX,e.clientY,2.2,true)}else Z.dt={t:now,x:e.clientX,y:e.clientY}});
 $('stage').addEventListener('pointerup',endPtr);$('stage').addEventListener('pointercancel',endPtr);
 addEventListener('keydown',e=>{if($('reader').hidden||!$('jumpDlg').hidden||!$('viewDlg').hidden||!$('tocDlg').hidden||e.target.matches('input,select,textarea'))return;
   const onBtn=e.target.closest&&e.target.closest('button');

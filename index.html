@@ -100,6 +100,9 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .rbar button{color:#fff;padding:0 10px}
 .rbar button[aria-pressed=true]{background:var(--acc)}
 .rbar .pn,.rbar .tm{font-variant-numeric:tabular-nums;font-size:15px;color:#dcd8e4;white-space:nowrap}
+.rbar .pn{position:absolute;left:50%;top:env(safe-area-inset-top);bottom:0;transform:translateX(-50%);display:flex;align-items:center;font-size:19px;font-weight:800;color:#5cb3ff;letter-spacing:.3px}
+.rbar .tt{flex:1 1 0;max-width:calc(50% - 130px)}.rbar .tm{margin-left:auto}
+@media (max-width:900px){.rbar #rPen .lbl,.rbar #rToc .lbl{display:none}.rbar .tt{max-width:calc(50% - 110px)}}
 .lbl{font-size:14px;font-weight:600}
 #stage{flex:1;padding:calc(env(safe-area-inset-top) + 58px) 0 env(safe-area-inset-bottom);display:flex;align-items:center;justify-content:center;gap:4px;user-select:none;-webkit-user-select:none;touch-action:none;position:relative;overflow:hidden}
 .zreset{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 18px);transform:translateX(-50%);z-index:6;padding:10px 20px;border-radius:999px;background:rgba(20,20,30,.82);color:#fff;font-size:16px;font-weight:600;touch-action:manipulation}

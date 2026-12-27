@@ -184,7 +184,7 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <button class="pn" id="rPage" aria-label="쪽 이동"></button>
     <span class="tm" id="rTime" title="오늘 이 곡 연습 시간"></span>
     <button id="rPen" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><path d="M4 20l4-1L19 8l-3-3L5 16z"/></svg> <span class="lbl">펜</span></button>
-    <button id="rView"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 12h16"/></svg> <span class="lbl">보기</span></button>
+    <button id="rView"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 12h16"/></svg> <span class="lbl" id="rViewL">크게 보기</span></button>
     <button id="rToc" hidden><svg class="i" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg> <span class="lbl">목차</span></button>
     <button id="rMetro"><svg class="i" viewBox="0 0 24 24"><path d="M9 3h6l4 18H5z"/><path d="M12 17l5-11"/></svg></button>
   </div>
@@ -386,7 +386,7 @@ async function addPractice(id,sec){if(sec<1)return;const k=dkey(),l=logCache[k]|
 /* ---------- reader ---------- */
 const R={s:null,i:0,two:false,pen:false,tool:{t:'pen',c:'#e2456b'},pages:[],undo:[],sec:0,todaySec:0,tick:null,lastT:0,wake:null};
 async function openReader(id){
-  if(R.s)return;const s=scores.find(x=>x.id===id);if(!s||!s.pages){toast('이 악보는 아직 준비 중이에요. 잠시 뒤 다시 열어 주세요.');return}R.s=s;R.seq=(R.seq||0)+1;R.pages=new Array(s.pages);R.undo=[];R.i=Math.min(s.last||0,s.pages-1);R.mode=s.mode||(s.kind==='book'?'wide':ls.get('mode','page'));if(R.mode==='two'&&innerWidth<innerHeight)R.mode='page';R.two=R.mode==='two';if(R.two&&R.i%2)R.i--;R.seg=0;R.segN=1;R.half=false;R.crop=ls.get('crop',true);
+  if(R.s)return;const s=scores.find(x=>x.id===id);if(!s||!s.pages){toast('이 악보는 아직 준비 중이에요. 잠시 뒤 다시 열어 주세요.');return}R.s=s;R.seq=(R.seq||0)+1;R.pages=new Array(s.pages);R.undo=[];R.i=Math.min(s.last||0,s.pages-1);R.mode=s.mode||'wide';if(R.mode==='two'&&innerWidth<innerHeight)R.mode='page';R.two=R.mode==='two';if(R.two&&R.i%2)R.i--;R.seg=0;R.segN=1;R.half=false;R.crop=ls.get('crop',true);
   $('rTitle').textContent=s.title;$('rToc').hidden=!s.toc;$('reader').hidden=false;document.body.style.overflow='hidden';setPen(false);try{if(location.hash!=='#read')location.hash='read'}catch{}
   const l=logCache[dkey()]||await DB.get('log',dkey());R.todaySec=(l&&l.songs[id])||0;R.sec=0;R.lastT=performance.now();
   R.tick=setInterval(tick,1000);tick();wake();
@@ -424,13 +424,15 @@ async function analyze(p){if(p.an)return p.an;try{
   for(let y=0;y<h;y++)for(let q=0;q<w;q++){const k=(y*w+q)*4;if(d[k]*.3+d[k+1]*.59+d[k+2]*.11<150){rows[y]++;cols[q]++}}
   let y0=0,y1=h-1,x0=0,x1=w-1;while(y0<h&&rows[y0]<=1)y0++;while(y1>y0&&rows[y1]<=1)y1--;while(x0<w&&cols[x0]<=1)x0++;while(x1>x0&&cols[x1]<=1)x1--;
   if(y1-y0<h*.1||x1-x0<w*.1)return p.an=FULL;
+  {/* drop a small footer block (credits line) set far below the music */let g=-1,e=y1;for(let y=y1,run=0;y>y0&&y1-y<h*.07+run;y--){if(rows[y]<=1)run++;else{if(run>=h*.08){g=y;e=y+run;break}run=0}}
+   if(g>y0){y1=g;x0=0;x1=w-1;for(let q=0;q<w;q++){let n=0;for(let y=y0;y<=y1;y++){const k=(y*w+q)*4;if(d[k]*.3+d[k+1]*.59+d[k+2]*.11<150)n++}cols[q]=n}while(x0<w&&cols[x0]<=1)x0++;while(x1>x0&&cols[x1]<=1)x1--}}
   const pad=.02,cx=Math.max(0,x0/w-pad),cy=Math.max(0,y0/h-pad),crop={x:cx,y:cy,w:Math.min(1,x1/w+pad)-cx,h:Math.min(1,y1/h+pad)-cy};
   const gaps=[];let run=0;for(let y=y0;y<=y1;y++){if(rows[y]<=1)run++;else{if(run>=2)gaps.push((y-run/2)/h);run=0}}
   return p.an={crop,gaps}}catch(e){return p.an=FULL}}
 function segs(an,Hn){const top=an.crop.y,bot=an.crop.y+an.crop.h,out=[];let s=top,guard=0;
   while(bot-s>Hn*1.02&&guard++<40){const lim=s+Hn;let cut=0;for(const g of an.gaps)if(g>s+Hn*.35&&g<=lim)cut=g;
     if(cut){out.push([s,cut]);s=cut}else{out.push([s,lim]);s=lim-Hn*.12}}
-  out.push([s,bot]);return out}
+  if(out.length&&bot-s<Hn*.6)s=Math.max(top,bot-Hn);out.push([s,bot]);return out}
 function midCut(an){const m=an.crop.y+an.crop.h/2;let best=m,bd=1;for(const g of an.gaps){const dd=Math.abs(g-m);if(dd<bd&&dd<an.crop.h*.2){bd=dd;best=g}}return best}
 function view(i,p,cut,sc){const W=p.w*sc,H=p.h*sc,g=document.createElement('div');g.className='pg';g.style.width=cut.w*W+'px';g.style.height=cut.h*H+'px';
   const pi=document.createElement('div');pi.className='pi';pi.dataset.i=i;Object.assign(pi.style,{width:W+'px',height:H+'px',left:-cut.x*W+'px',top:-cut.y*H+'px'});
@@ -462,7 +464,7 @@ async function show(dir){
     const a1=old.animate([{transform:'translateX(0)'},{transform:`translateX(${-dir*100}%)`}],o),a2=box.animate([{transform:`translateX(${dir*100}%)`},{transform:'translateX(0)'}],o);
     R.anims=[a1,a2];a1.onfinish=()=>old.remove()}
   else st.replaceChildren(box);st.querySelectorAll('.pi').forEach(pi=>{const p=R.pages[+pi.dataset.i];if(p)drawInk(pi,p)});
-  $('rPage').textContent=label;
+  $('rPage').textContent=label;$('rViewL').textContent=MODE_N[R.mode]||'보기';
   for(const j of[i0+1,i0+2])page(j).then(p=>{if(p&&R.crop)analyze(p)});
 }
 function go(d){const s=R.s;R.gq=(R.gq||Promise.resolve()).then(()=>R.s===s&&go1(d)).catch(e=>errNote('쪽 넘기기 오류 '+(e&&e.message||e)));return R.gq}
@@ -482,7 +484,8 @@ function stroke(x,s,w,h){const P=s.p;if(P.length<2)return;x.save();x.lineCap='ro
 const saveInk=(i)=>{const p=R.pages[i],id=R.s&&R.s.id;clearTimeout(saveInk['h'+i]);saveInk['h'+i]=setTimeout(()=>{if(p&&id)DB.put('ink',p.ink,id+':'+i).catch(e=>errNote('펜 표시 저장 실패 '+(e&&e.message||e)))},300)};
 function setPen(on){R.pen=on;$('rPen').setAttribute('aria-pressed',on);$('pbar').hidden=!on}
 $('rPen').onclick=()=>setPen(!R.pen);
-function paintModes(){$('modes').querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===R.mode));$('cropChk').checked=R.crop}
+const MODE_N={page:'한 쪽',wide:'크게 보기',half:'반 쪽',two:'두 쪽'};
+function paintModes(){$('rViewL').textContent=MODE_N[R.mode]||'보기';$('modes').querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===R.mode));$('cropChk').checked=R.crop}
 $('rView').onclick=()=>{paintModes();$('viewDlg').hidden=false};$('viewNo').onclick=()=>$('viewDlg').hidden=true;
 $('modes').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;const m=b.dataset.mode;
   if(m==='two'&&innerWidth<innerHeight)toast('두 쪽 보기는 아이패드를 가로로 두면 더 크게 보여요');

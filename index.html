@@ -162,6 +162,7 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
       <p>바이엘 교본 전곡과 초등 1~3학년 악보 23곡이 들어 있어요. 내 악보 사진이나 PDF도 넣을 수 있어요.</p>
     </div>
     <button class="pri" id="addBtn"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> 악보 넣기</button>
+    <button class="btn" id="compBtn" style="background:#2f80ed;color:#fff"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg> 작곡하기</button>
     <button class="btn" id="metroBtn" style="background:#2c2b36;color:#fff"><svg class="i" viewBox="0 0 24 24"><path d="M9 3h6l4 18H5z"/><path d="M12 17l5-11"/></svg> 메트로놈</button>
   </div>
   <svg class="keys" id="keys" preserveAspectRatio="none" aria-hidden="true"></svg>
@@ -350,7 +351,9 @@ let addTarget=null;
 function openAdd(target=null){addTarget=target;$('addForm').reset();$('clean').checked=true;$('prog').hidden=true;$('progT').textContent='';$('addGo').disabled=false;
   $('fileInfo').textContent='사진은 여러 장을 한꺼번에 고르면 고른 순서대로 쪽이 돼요.';
   $('addH').textContent=target?`"${target.title}"에 쪽 더 넣기`:'악보 넣기';$('titleWrap').hidden=!!target;$('addDlg').hidden=false}
-$('addBtn').onclick=()=>openAdd();$('addCancel').onclick=()=>{if(!busy)$('addDlg').hidden=true};
+window.SP={get ls(){return ls},get $(){return $},get DB(){return DB},get uid(){return uid},get toast(){return toast},get loadLib(){return loadLib},get makeThumb(){return makeThumb},get loadScript(){return loadScript},get metro(){return metro}};
+$('addBtn').onclick=()=>openAdd();
+$('compBtn').onclick=async()=>{try{if(!window.openCompose)await loadScript('compose.js');openCompose()}catch(e){toast('작곡하기를 열지 못했어요. 인터넷 연결을 확인해 주세요.',3500)}};$('addCancel').onclick=()=>{if(!busy)$('addDlg').hidden=true};
 $('file').addEventListener('change',()=>{const fs=[...$('file').files];if(!fs.length)return;
   $('fileInfo').textContent=fs.length===1?fs[0].name:`${fs.length}개 파일`;
   if(!$('title').value)$('title').value=fs[0].name.replace(/\.[^.]+$/,'').replace(/[_]+/g,' ')});
@@ -426,7 +429,7 @@ async function analyze(p){if(p.an)return p.an;try{
   const d=x.getImageData(0,0,w,h).data,rows=new Uint16Array(h),cols=new Uint16Array(w);
   for(let y=0;y<h;y++)for(let q=0;q<w;q++){const k=(y*w+q)*4;if(d[k]*.3+d[k+1]*.59+d[k+2]*.11<150){rows[y]++;cols[q]++}}
   let y0=0,y1=h-1,x0=0,x1=w-1;while(y0<h&&rows[y0]<=1)y0++;while(y1>y0&&rows[y1]<=1)y1--;while(x0<w&&cols[x0]<=1)x0++;while(x1>x0&&cols[x1]<=1)x1--;
-  if(y1-y0<h*.1||x1-x0<w*.1)return p.an=FULL;
+  if(y1-y0<h*.02||x1-x0<w*.1)return p.an=FULL;
   {/* drop a small footer block (credits line) set far below the music */let g=-1,e=y1;for(let y=y1,run=0;y>y0&&y1-y<h*.07+run;y--){if(rows[y]<=1)run++;else{if(run>=h*.08){g=y;e=y+run;break}run=0}}
    if(g>y0){y1=g;x0=0;x1=w-1;for(let q=0;q<w;q++){let n=0;for(let y=y0;y<=y1;y++){const k=(y*w+q)*4;if(d[k]*.3+d[k+1]*.59+d[k+2]*.11<150)n++}cols[q]=n}while(x0<w&&cols[x0]<=1)x0++;while(x1>x0&&cols[x1]<=1)x1--}}
   const pad=.02,cx=Math.max(0,x0/w-pad),cy=Math.max(0,y0/h-pad),crop={x:cx,y:cy,w:Math.min(1,x1/w+pad)-cx,h:Math.min(1,y1/h+pad)-cy};

@@ -1,7 +1,7 @@
 // 앱 파일을 저장해 두어 인터넷이 없어도 열리게 합니다.
 // 화면(index.html)은 인터넷이 되면 항상 새로 받아서, 고친 내용이 바로 보입니다.
 // 앱을 고치면 VERSION 숫자를 올려 주세요.
-const VERSION = 'seoha-piano-v9';
+const VERSION = 'seoha-piano-v10';
 const CORE = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'lib/pdf.min.js', 'lib/pdf.worker.min.js', 'scores/catalog.json'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))));

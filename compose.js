@@ -4,7 +4,7 @@
 (() => {
 const {ls, $, DB, uid, toast, loadLib, makeThumb, loadScript, metro} = window.SP;
 const C = {bpm: ls.get('cbpm', 80), ts: ls.get('cts', 4), count: ls.get('ccount', true), sub: 2, hands: 'auto',
-  rec: null, stream: null, chunks: [], t0: null, notes: null, audio: null, abc: '', events: null, playing: null, model: null, auto: false};
+  live: null, stream: null, t0: null, notes: null, audio: null, abc: '', events: null, playing: null, model: null, auto: false};
 const NS = [['C',''],['C','^'],['D',''],['D','^'],['E',''],['F',''],['F','^'],['G',''],['G','^'],['A',''],['A','^'],['B','']];
 const NF = [['C',''],['D','_'],['D',''],['E','_'],['E',''],['F',''],['G','_'],['G',''],['A','_'],['A',''],['B','_'],['B','']];
 const KEYS = {C: {sig: {}, fl: false}, G: {sig: {F: '^'}, fl: false}, D: {sig: {F: '^', C: '^'}, fl: false}, F: {sig: {B: '_'}, fl: true}};
@@ -104,8 +104,7 @@ function closeCompose() {
 $('cBack').onclick = closeCompose;
 addEventListener('hashchange', () => { if (location.hash !== '#compose' && !$('comp').hidden) { stopAll(); $('comp').hidden = true; document.body.style.overflow = ''; } });
 function stopAll() {
-  stopPlay(); if (C.rec && C.rec.state !== 'inactive') { C.cancel = true; C.rec.stop(); }
-  C.stream?.getTracks().forEach(t => t.stop()); C.stream = null; clearInterval(C.timer); cancelAnimationFrame(C.raf);
+  stopPlay(); endLive();
   $('cRec').classList.remove('on'); $('cRec').querySelector('span').textContent = '녹음';
 }
 
@@ -117,41 +116,68 @@ function click(t, accent) {
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.6, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
   o.connect(g).connect(a.destination); o.start(t); o.stop(t + 0.08);
 }
+/* Record raw sound straight from the microphone through Web Audio.
+   (iPad Safari's MediaRecorder can save silence when the same mic also feeds a level meter
+   or when a sound plays during recording, so we keep the samples ourselves.) */
 $('cRec').onclick = async () => {
-  if (C.rec && C.rec.state === 'recording') { C.rec.stop(); return; }
-  const a = ac(); await a.resume();
+  if (C.live) { finishRec(); return; }
+  const a = ac(); try { await a.resume(); } catch {}
   try {
-    C.stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false}});
-  } catch (e) { $('cMsg').textContent = '마이크를 쓸 수 없어요. 설정에서 이 앱의 마이크를 허용해 주세요.'; return; }
-  const types = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', ''];
-  const mime = types.find(t => !t || (window.MediaRecorder && MediaRecorder.isTypeSupported(t)));
-  C.rec = new MediaRecorder(C.stream, mime ? {mimeType: mime} : undefined); C.chunks = []; C.cancel = false;
-  C.rec.ondataavailable = e => e.data.size && C.chunks.push(e.data);
-  C.rec.onstop = () => {
-    C.stream?.getTracks().forEach(t => t.stop()); C.stream = null; clearInterval(C.timer); cancelAnimationFrame(C.raf);
-    $('cRec').classList.remove('on'); $('cRec').querySelector('span').textContent = '녹음'; $('cBeat').querySelectorAll('i').forEach(i => i.classList.remove('on'));
-    if (C.cancel) return; const blob = new Blob(C.chunks, {type: C.rec.mimeType || 'audio/mp4'}); handleAudio(blob, C.t0);
-  };
-  // level meter
-  const src = a.createMediaStreamSource(C.stream), an = a.createAnalyser(); an.fftSize = 1024; src.connect(an); const buf = new Float32Array(an.fftSize);
-  const beatDur = 60 / C.bpm, bars = C.count ? 1 : 0;
-  C.rec.start(); const recStart = a.currentTime; const startAt = recStart + 0.15;
-  C.t0 = C.count ? startAt + bars * C.ts * beatDur - recStart : null;
+    C.stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: true, channelCount: 1}});
+  } catch (e) { $('cMsg').textContent = '마이크를 쓸 수 없어요. 설정 → Safari(또는 이 앱) → 마이크를 허용해 주세요.'; return; }
+  try { await a.resume(); } catch {}
+  const src = a.createMediaStreamSource(C.stream), proc = a.createScriptProcessor(4096, 1, 1), mute = a.createGain(); mute.gain.value = 0;
+  const L = C.live = {src, proc, mute, bufs: [], first: null, peak: 0, rate: a.sampleRate};
+  proc.onaudioprocess = e => { const d = e.inputBuffer.getChannelData(0); if (L.first == null) L.first = e.playbackTime ?? a.currentTime;
+    L.bufs.push(new Float32Array(d)); let m = 0; for (let k = 0; k < d.length; k += 4) m = Math.max(m, Math.abs(d[k])); L.lvl = m; if (m > L.peak) L.peak = m; };
+  src.connect(proc); proc.connect(mute); mute.connect(a.destination);
+  const beatDur = 60 / C.bpm; const recStart = a.currentTime, startAt = recStart + 0.25; L.startAt = startAt;
+  L.countEnd = C.count ? startAt + C.ts * beatDur : null;
   if (C.count) for (let i = 0; i < C.ts; i++) click(startAt + i * beatDur, i === 0);
   $('cRec').classList.add('on'); $('cRec').querySelector('span').textContent = '멈춤';
   $('cMsg').textContent = C.count ? '똑딱 소리 한 마디를 듣고 바로 시작하세요.' : '이제 치세요. 다 치면 멈춤을 누르세요.';
-  const dots = [...$('cBeat').querySelectorAll('i')];
+  const dots = [...$('cBeat').querySelectorAll('i')]; $('cMsg').dataset.go = '';
   const loop = () => {
-    an.getFloatTimeDomainData(buf); let m = 0; for (const v of buf) m = Math.max(m, Math.abs(v));
-    $('cLvl').style.width = Math.min(100, m * 140) + '%';
+    $('cLvl').style.width = Math.min(100, (L.lvl || 0) * 140) + '%';
     const t = a.currentTime - startAt; if (t >= 0) { const b = Math.floor(t / beatDur), ph = t / beatDur - b;
       dots.forEach((d, i) => d.classList.toggle('on', i === b % C.ts && ph < 0.35)); }
     if (C.count && t >= C.ts * beatDur && $('cMsg').dataset.go !== '1') { $('cMsg').dataset.go = '1'; $('cMsg').textContent = '지금 치세요! 다 치면 멈춤을 누르세요.'; }
+    if (a.currentTime - recStart > 2.5 && L.first == null) $('cMsg').textContent = '마이크 소리가 들어오지 않아요. 멈춤을 누르고 다시 해 보세요.';
     $('cTime').textContent = fmt(Math.max(0, a.currentTime - recStart));
     C.raf = requestAnimationFrame(loop);
   };
-  $('cMsg').dataset.go = ''; loop();
+  loop();
 };
+function endLive() {
+  const L = C.live; if (!L) return null; C.live = null; cancelAnimationFrame(C.raf);
+  try { L.src.disconnect(); L.proc.disconnect(); L.mute.disconnect(); } catch {} L.proc.onaudioprocess = null;
+  C.stream?.getTracks().forEach(t => t.stop()); C.stream = null;
+  $('cRec').classList.remove('on'); $('cRec').querySelector('span').textContent = '녹음'; $('cBeat').querySelectorAll('i').forEach(i => i.classList.remove('on')); $('cLvl').style.width = '0';
+  return L;
+}
+function finishRec() {
+  const L = endLive(); if (!L) return;
+  const n = L.bufs.reduce((s, b) => s + b.length, 0), pcm = new Float32Array(n); let o = 0; for (const b of L.bufs) { pcm.set(b, o); o += b.length; }
+  const t0 = L.countEnd != null && L.first != null ? L.countEnd - L.first : null;
+  handlePcm(pcm, L.rate, t0, wavBlob(pcm, L.rate), `녹음 최대 크기 ${L.peak.toFixed(3)}, ${L.rate}Hz, ${(n / L.rate).toFixed(1)}초`);
+}
+function wavBlob(pcm, rate) {
+  const b = new ArrayBuffer(44 + pcm.length * 2), v = new DataView(b), w = (p, s) => { for (let i = 0; i < s.length; i++) v.setUint8(p + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + pcm.length * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, pcm.length * 2, true);
+  for (let i = 0; i < pcm.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i])) * 32767, true);
+  return new Blob([b], {type: 'audio/wav'});
+}
+// plain-JS resampling to 22050 Hz (low-pass, then interpolate) so we don't depend on OfflineAudioContext
+function to22k(x, rate) {
+  if (rate === 22050) return x;
+  const r = rate / 22050, fc = 0.45 / r, N = 16, h = []; let hs = 0;
+  for (let k = -N; k <= N; k++) { const sinc = k === 0 ? 2 * fc : Math.sin(2 * Math.PI * fc * k) / (Math.PI * k), win = 0.54 + 0.46 * Math.cos(Math.PI * k / N); h.push(sinc * win); hs += sinc * win; }
+  for (let k = 0; k < h.length; k++) h[k] /= hs;
+  const out = new Float32Array(Math.floor(x.length / r));
+  for (let i = 0; i < out.length; i++) { const c = Math.round(i * r); let s = 0; for (let k = -N; k <= N; k++) { const j = c + k; if (j >= 0 && j < x.length) s += x[j] * h[k + N]; } out[i] = s; }
+  return out;
+}
 const fmt = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 $('cFile').onchange = () => { const f = $('cFile').files[0]; $('cFile').value = ''; if (f) handleAudio(f, null); };
 
@@ -164,17 +190,25 @@ function loadTools() {
   })().catch(e => { C.tools = null; throw e; });
 }
 async function handleAudio(blob, t0) {
+  step(2); $('cProg').firstElementChild.style.width = '3%'; $('cProgT').textContent = '녹음 파일 읽는 중…';
+  try { const raw = await ac().decodeAudioData(await blob.arrayBuffer()); const ch = raw.numberOfChannels, n = raw.length, pcm = new Float32Array(n);
+    for (let c = 0; c < ch; c++) { const d = raw.getChannelData(c); for (let i = 0; i < n; i++) pcm[i] += d[i] / ch; }
+    handlePcm(pcm, raw.sampleRate, t0, blob, `파일 ${raw.sampleRate}Hz, ${raw.duration.toFixed(1)}초`);
+  } catch (e) { step(1); $('cMsg').textContent = '이 녹음 파일은 읽지 못했어요. (' + (e && e.message || e) + ')'; }
+}
+async function handlePcm(pcm, rate, t0, blob, diag) {
   step(2); const bar = $('cProg').firstElementChild; bar.style.width = '3%'; $('cProgT').textContent = '처음에는 준비하느라 조금 걸려요.';
   try {
-    C.audio = blob; await loadTools(); bar.style.width = '8%';
-    const raw = await ac().decodeAudioData(await blob.arrayBuffer());
-    if (raw.duration < 1) throw new Error('녹음이 너무 짧아요');
-    if (raw.duration > 300) throw new Error('5분보다 긴 녹음은 아직 못 해요');
-    const off = new OfflineAudioContext(1, Math.ceil(raw.duration * 22050), 22050), s = off.createBufferSource();
-    s.buffer = raw; s.connect(off.destination); s.start(); const mono = (await off.startRendering()).getChannelData(0);
-    let peak = 0; for (let i = 0; i < mono.length; i += 7) peak = Math.max(peak, Math.abs(mono[i]));
-    if (peak < 0.01) throw new Error('소리가 거의 안 들려요. 아이패드를 피아노 가까이 두고 다시 해 보세요');
-    if (peak < 0.5) { const k = 0.5 / peak; for (let i = 0; i < mono.length; i++) mono[i] *= k; }
+    C.audio = blob; const dur = pcm.length / rate;
+    if (dur < 1) throw new Error('녹음이 너무 짧아요');
+    if (dur > 300) throw new Error('5분보다 긴 녹음은 아직 못 해요');
+    let peak = 0; for (let i = 0; i < pcm.length; i += 3) peak = Math.max(peak, Math.abs(pcm[i]));
+    if (peak < 0.002) throw new Error('마이크에 소리가 들어오지 않았어요 (' + diag + '). 마이크 허용을 확인하고, 아이패드를 피아노 가까이 두세요');
+    await loadTools(); bar.style.width = '8%';
+    const mono = to22k(pcm, rate);
+    // make it loud enough for the recogniser, ignoring single clicks
+    const a = []; for (let i = 0; i < mono.length; i += 11) a.push(Math.abs(mono[i])); a.sort((x, y) => x - y); const ref = Math.max(a[Math.floor(a.length * 0.995)] || 0, peak * 0.3, 1e-4);
+    const k = Math.min(200, 0.6 / ref); for (let i = 0; i < mono.length; i++) mono[i] = Math.max(-1, Math.min(1, mono[i] * k));
     const fr = [], on = [], co = [];
     await C.model.evaluateModel(mono, (f, o, c) => { fr.push(...f); on.push(...o); co.push(...c); }, p => { bar.style.width = (8 + p * 88) + '%'; $('cProgT').textContent = Math.round(p * 100) + '%'; });
     const ev = BP.noteFramesToTime(BP.addPitchBendsToNoteEvents(co, BP.outputToNotesPoly(fr, on, 0.5, 0.3, 11, true, null, null, true, 11)));

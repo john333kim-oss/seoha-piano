@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" id="vp" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>서하의 피아노 악보</title>
+<title>서하의 즐거운 피아노 연습실</title>
+<meta name="apple-mobile-web-app-title" content="피아노 연습실">
 <meta name="claude:search" content="무료 피아노 악보 보기 앱. PDF나 악보 사진을 넣으면 큰 화면으로 보면서 화면 터치나 블루투스 페달로 쪽을 넘기고, 펜으로 악보에 표시하고, 메트로놈을 켜고, 날마다 연습한 시간을 스티커 달력으로 모을 수 있다. 흰 바탕에 검은 건반 띠와 라즈베리색 강조가 있는 태블릿용 악보 리더.">
 <meta name="theme-color" content="#16151c">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="피아노 악보">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -158,7 +158,7 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 <header class="top">
   <div class="in">
     <div class="grow">
-      <h1>서하의 피아노 악보</h1>
+      <h1>서하의 즐거운 피아노 연습실</h1>
       <p>바이엘 교본 전곡과 초등 1~3학년 악보 23곡이 들어 있어요. 내 악보 사진이나 PDF도 넣을 수 있어요.</p>
     </div>
     <button class="pri" id="addBtn"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> 악보 넣기</button>
@@ -293,9 +293,9 @@ function drawKeys(){
 const keysRO=new ResizeObserver(drawKeys);keysRO.observe($('keys'));
 
 /* ---------- storage (IndexedDB with memory fallback) ---------- */
-const DB={db:null,mem:{scores:new Map(),pages:new Map(),log:new Map(),ink:new Map()},
-  open(){return new Promise(res=>{try{const r=indexedDB.open('seoha-piano',2);
-    r.onupgradeneeded=()=>{const d=r.result,n=d.objectStoreNames;if(!n.contains('scores'))d.createObjectStore('scores',{keyPath:'id'});if(!n.contains('pages'))d.createObjectStore('pages');if(!n.contains('log'))d.createObjectStore('log');if(!n.contains('ink'))d.createObjectStore('ink')};
+const DB={db:null,mem:{scores:new Map(),pages:new Map(),log:new Map(),ink:new Map(),comps:new Map(),caudio:new Map()},
+  open(){return new Promise(res=>{try{const r=indexedDB.open('seoha-piano',3);
+    r.onupgradeneeded=()=>{const d=r.result,n=d.objectStoreNames;if(!n.contains('scores'))d.createObjectStore('scores',{keyPath:'id'});if(!n.contains('pages'))d.createObjectStore('pages');if(!n.contains('log'))d.createObjectStore('log');if(!n.contains('ink'))d.createObjectStore('ink');if(!n.contains('comps'))d.createObjectStore('comps',{keyPath:'id'});if(!n.contains('caudio'))d.createObjectStore('caudio')};
     r.onsuccess=()=>{DB.db=r.result;res(true)};r.onerror=()=>res(false);}catch{res(false)}})},
   req(store,mode,fn){if(!DB.db)return Promise.resolve(fn(null,DB.mem[store]));
     return new Promise((res,rej)=>{const t=DB.db.transaction(store,mode),s=t.objectStore(store),r=fn(s);t.oncomplete=()=>res(r&&'result' in r?r.result:r);t.onerror=()=>rej(t.error)})},

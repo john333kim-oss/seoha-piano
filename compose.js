@@ -29,6 +29,19 @@ const css = `
 #comp .big{font-size:34px;font-weight:800;font-variant-numeric:tabular-nums}
 #comp .meter{width:min(360px,80%);height:10px;border-radius:6px;background:var(--line);overflow:hidden}#comp .meter i{display:block;height:100%;width:0;background:#3bb273;transition:width .08s}
 #comp .beat{display:flex;gap:10px;justify-content:center;min-height:26px}#comp .beat i{width:22px;height:22px;border-radius:50%;background:var(--line);transition:background .06s}#comp .beat i.on{background:var(--acc)}#comp .beat i.on.a{background:#2f80ed}
+#comp .ctabs{display:flex;gap:6px;padding:10px 12px;background:var(--card);justify-content:center;flex-wrap:wrap}
+#comp .ctabs button{min-height:42px;padding:0 18px;border-radius:999px;font-weight:700;background:transparent}
+#comp .ctabs button[aria-selected=true]{background:#2c2b36;color:#fff}
+#cList{width:min(980px,100%)}
+#cGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.cf{position:relative;background:var(--card);border-radius:16px;overflow:hidden;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;cursor:pointer;transition:transform .15s}
+.cf.press{transform:scale(.96)}
+.cf .th{aspect-ratio:16/9;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden}.cf .th img{width:100%;height:100%;object-fit:cover;object-position:top;pointer-events:none}
+.cf .mt{padding:10px 12px}.cf .mt b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:30px}.cf .mt span{font-size:13px;color:var(--sub)}
+.cf .star{position:absolute;right:6px;bottom:8px;width:40px;height:40px;font-size:24px;line-height:1;background:none;color:#f2b01e}
+#cEmpty{text-align:center;color:var(--sub);padding:40px 10px}
+#cSheet .dlg button.wide{display:block;width:100%;min-height:52px;margin:8px 0;border-radius:14px;font-size:17px;font-weight:700}
+#cFav{min-height:48px;padding:0 18px;border-radius:14px}
 #comp .center{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
 #comp .hint{color:var(--sub);font-size:15px}
 #cScore{background:#fff;color:#000;border-radius:14px;padding:8px;width:min(980px,100%);overflow-x:auto}
@@ -43,7 +56,9 @@ const mic = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 document.body.insertAdjacentHTML('beforeend', `
 <div id="comp" hidden>
   <div class="cbar"><button id="cBack" aria-label="서재로"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>작곡하기</h2></div>
+  <div class="ctabs" role="tablist"><button data-tab="new" aria-selected="true">새로 만들기</button><button data-tab="all">작곡 파일</button><button data-tab="fav">★ 나의 작품</button></div>
   <div class="cbody">
+    <div id="cList" hidden><p class="hint" id="cListH" style="text-align:center;margin-bottom:12px"></p><div id="cGrid"></div><div id="cEmpty" hidden></div></div>
     <div id="cStep1" class="center" style="width:100%;align-items:center">
       <p class="hint" style="font-size:17px;color:var(--ink)">피아노를 치고 <b>멈춤</b>을 누르면 악보로 만들어 줘요.</p>
       <div class="card">
@@ -72,10 +87,14 @@ document.body.insertAdjacentHTML('beforeend', `
         <div class="row"><b>짧은 음표</b><div class="seg" id="cSub"><button data-sub="2">8분음표까지</button><button data-sub="4">16분음표까지</button></div></div>
         <div class="row"><b>손</b><div class="seg" id="cHands"><button data-h="auto">알아서</button><button data-h="one">한 줄(높은음자리표)</button><button data-h="two">두 줄(양손)</button></div></div>
       </div>
-      <div class="acts2"><button class="btn" id="cAgain">다시 녹음</button><button class="pri" id="cSave">서재에 저장</button></div>
+      <div class="acts2"><button class="btn" id="cFav">☆ 나의 작품에 넣기</button><button class="btn" id="cShare">공유하기</button><button class="btn" id="cAgain">새로 녹음</button><button class="pri" id="cSave">서재에 저장</button></div>
+      <p class="hint">만든 악보와 녹음은 '작곡 파일'에 저절로 저장돼요.</p>
     </div>
   </div>
-</div>`);
+</div>
+<div class="veil" id="cSheet" hidden><div class="dlg"><h2 id="cSheetH"></h2><p class="hint" id="cSheetP" style="margin-bottom:6px"></p>
+  <button class="wide pri" id="cShAll">공유하기 (악보 + 녹음)</button><button class="wide btn" id="cShScore">악보 그림만 공유 (인스타그램 등)</button><button class="wide btn" id="cShAudio">녹음만 공유</button>
+  <button class="wide btn" id="cShFav"></button><button class="wide btn" id="cShRen">이름 바꾸기</button><button class="wide btn" id="cShDel" style="color:var(--acc)">지우기</button><button class="wide btn" id="cShNo">닫기</button></div></div>`);
 
 const bpmName = b => metro.names.find(n => b < n[0])[1];
 function paintSet() {
@@ -90,7 +109,11 @@ const setBpm = b => { C.bpm = Math.max(40, Math.min(200, b)); ls.set('cbpm', C.b
 $('cBm').onclick = () => setBpm(C.bpm - 5); $('cBp').onclick = () => setBpm(C.bpm + 5);
 $('cTs').onclick = e => { const b = e.target.closest('[data-ts]'); if (b) { C.ts = +b.dataset.ts; ls.set('cts', C.ts); paintSet(); } };
 $('cCount').onchange = () => { C.count = $('cCount').checked; ls.set('ccount', C.count); };
-function step(n) { for (const k of [1, 2, 3]) $('cStep' + k).hidden = k !== n; }
+function step(n) { for (const k of [1, 2, 3]) $('cStep' + k).hidden = k !== n; $('cList').hidden = true; tabSel(n === 3 && C.cur ? null : 'new'); }
+function tabSel(t) { document.querySelectorAll('#comp .ctabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t)); }
+document.querySelector('#comp .ctabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; stopPlay();
+  if (b.dataset.tab === 'new') { if (C.live) return; C.cur = null; step(1); paintSet(); $('cTime').textContent = '0:00'; }
+  else { if (C.live) endLive(); showList(b.dataset.tab); } };
 
 window.openCompose = () => {
   $('comp').hidden = false; document.body.style.overflow = 'hidden'; step(1); paintSet();
@@ -205,7 +228,7 @@ async function handlePcm(pcm, rate, t0, blob, diag) {
     let peak = 0; for (let i = 0; i < pcm.length; i += 3) peak = Math.max(peak, Math.abs(pcm[i]));
     if (peak < 0.002) throw new Error('마이크에 소리가 들어오지 않았어요 (' + diag + '). 마이크 허용을 확인하고, 아이패드를 피아노 가까이 두세요');
     await loadTools(); bar.style.width = '8%';
-    const mono = to22k(pcm, rate);
+    const mono = to22k(pcm, rate); if (blob.type === 'audio/wav') C.audio = wavBlob(mono, 22050);
     // make it loud enough for the recogniser, ignoring single clicks
     const a = []; for (let i = 0; i < mono.length; i += 11) a.push(Math.abs(mono[i])); a.sort((x, y) => x - y); const ref = Math.max(a[Math.floor(a.length * 0.995)] || 0, peak * 0.3, 1e-4);
     const k = Math.min(200, 0.6 / ref); for (let i = 0; i < mono.length; i++) mono[i] = Math.max(-1, Math.min(1, mono[i] * k));
@@ -216,7 +239,9 @@ async function handlePcm(pcm, rate, t0, blob, diag) {
     if (!C.notes.length) throw new Error('음을 찾지 못했어요. 조금 더 크게 쳐 보세요');
     C.qbpm = t0 == null ? guessBpm(C.notes, C.bpm) : C.bpm; C.hands = 'auto';
     $('cTitle').value = `서하의 곡 ${new Date().toLocaleDateString('ko-KR', {month: 'long', day: 'numeric'})}`;
-    bar.style.width = '100%'; step(3); build();
+    C.cur = {id: uid(), created: Date.now(), dur: Math.round(dur), fav: false, mime: C.audio.type || 'audio/mp4'};
+    await DB.put('caudio', await C.audio.arrayBuffer(), C.cur.id);
+    bar.style.width = '100%'; step(3); build(); tabSel(null);
   } catch (e) {
     step(1); $('cMsg').textContent = '악보로 만들지 못했어요: ' + (e && e.message || e);
   }
@@ -338,15 +363,16 @@ function build() {
   ABCJS.renderAbc('cScore', abc, {responsive: 'resize', add_classes: true, paddingtop: 10, paddingbottom: 10});
   const keyN = {C: '다장조', G: '사장조', F: '바장조', D: '라장조'}[key];
   $('cInfo').textContent = `음표 ${qs.length}개 · ${v1.length}마디 · ${keyN} · ${two ? '양손' : '한 줄'}. 기계가 알아들은 거라 틀린 곳이 있을 수 있어요.`;
-  paintSet();
+  paintSet(); paintFav(); saveCur();
 }
 $('cTitle').addEventListener('change', () => C.notes && build());
+$('cTitle').addEventListener('input', () => { if (C.cur) saveCur(); });
 $('cQm').onclick = () => { C.qbpm = Math.max(40, C.qbpm - 4); build(); };
 $('cQp').onclick = () => { C.qbpm = Math.min(200, C.qbpm + 4); build(); };
 $('cTs2').onclick = e => { const b = e.target.closest('[data-ts]'); if (b) { C.ts = +b.dataset.ts; build(); } };
 $('cSub').onclick = e => { const b = e.target.closest('[data-sub]'); if (b) { C.sub = +b.dataset.sub; build(); } };
 $('cHands').onclick = e => { const b = e.target.closest('[data-h]'); if (b) { C.hands = b.dataset.h; build(); } };
-$('cAgain').onclick = () => { stopPlay(); step(1); paintSet(); $('cTime').textContent = '0:00'; };
+$('cAgain').onclick = () => { stopPlay(); C.cur = null; step(1); paintSet(); $('cTime').textContent = '0:00'; };
 
 /* ---------- listening ---------- */
 function stopPlay() {
@@ -379,12 +405,10 @@ async function svgToCanvas(svg, scale) {
   const c = document.createElement('canvas'); c.width = Math.round(w * scale); c.height = Math.round(h * scale); const x = c.getContext('2d');
   x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); return c;
 }
-$('cSave').onclick = async () => {
-  if (!C.abc || $('cSave').disabled) return; $('cSave').disabled = true; build();
-  try {
+async function makePages(abc) {
     const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-99999px;top:0;width:1100px;background:#fff;color:#000';
     document.body.append(box);
-    ABCJS.renderAbc(box, C.abc, {staffwidth: 1000, oneSvgPerLine: true, paddingtop: 6, paddingbottom: 6, paddingleft: 10, paddingright: 10});
+    ABCJS.renderAbc(box, abc, {staffwidth: 1000, oneSvgPerLine: true, paddingtop: 6, paddingbottom: 6, paddingleft: 10, paddingright: 10});
     const lines = []; for (const s of box.querySelectorAll('svg')) lines.push(await svgToCanvas(s, 1.15)); box.remove();
     const PW = 1240, PH = 1754, M = 60, pages = []; let pc = null, y = 0;
     const newPage = () => { pc = document.createElement('canvas'); pc.width = PW; pc.height = PH; const x = pc.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, PW, PH); pages.push(pc); y = M; };
@@ -393,6 +417,12 @@ $('cSave').onclick = async () => {
       pc.getContext('2d').drawImage(l, M, y, l.width * sc, h); y += h + 14; }
     { const last = pages[pages.length - 1], used = Math.max(Math.round(PW * 0.5), Math.ceil(y + M - 14));
       if (used < PH) { const c = document.createElement('canvas'); c.width = PW; c.height = used; c.getContext('2d').drawImage(last, 0, 0); pages[pages.length - 1] = c; } }
+    return pages;
+}
+$('cSave').onclick = async () => {
+  if (!C.abc || $('cSave').disabled) return; $('cSave').disabled = true; build();
+  try {
+    const pages = await makePages(C.abc), PW = 1240;
     const sc = {id: uid(), title: $('cTitle').value.trim() || '서하의 곡', pages: pages.length, last: 0, created: Date.now(), opened: 0, mode: 'wide',
       src: `서하가 연주해서 만든 악보 (${new Date().toLocaleDateString('ko-KR')})`, abc: C.abc};
     for (let i = 0; i < pages.length; i++) { const blob = await new Promise(r => pages[i].toBlob(r, 'image/png')); await DB.put('pages', {blob, w: PW, h: pages[i].height, ink: []}, sc.id + ':' + i); }
@@ -401,6 +431,81 @@ $('cSave').onclick = async () => {
   } catch (e) { toast('저장하지 못했어요: ' + (e && e.message || e), 4000); }
   finally { $('cSave').disabled = false; }
 };
+/* ---------- 작곡 파일 / 나의 작품 ---------- */
+function saveCur() {
+  if (!C.cur) return; clearTimeout(saveCur.h);
+  saveCur.h = setTimeout(async () => { const c = C.cur; if (!c) return;
+    Object.assign(c, {title: $('cTitle').value.trim() || '서하의 곡', updated: Date.now(), notes: C.notes, t0: C.t0, qbpm: C.qbpm, ts: C.ts, sub: C.sub, hands: C.hands, abc: C.abc, key: C.key});
+    try { const svg = $('cScore').querySelector('svg'); if (svg) { const cv = await svgToCanvas(svg, 0.6); c.thumb = await makeThumb(cv); } } catch {}
+    try { await DB.put('comps', c); } catch (e) { toast('작곡 파일 저장 실패: ' + (e && e.message || e), 3500); } }, 500);
+}
+function paintFav() { const f = C.cur && C.cur.fav; $('cFav').textContent = f ? '★ 나의 작품' : '☆ 나의 작품에 넣기'; $('cFav').style.color = f ? '#d99a00' : ''; }
+$('cFav').onclick = () => { if (!C.cur) return; C.cur.fav = !C.cur.fav; paintFav(); saveCur(); toast(C.cur.fav ? '나의 작품에 넣었어요' : '나의 작품에서 뺐어요'); };
+const dstr = t => new Date(t).toLocaleDateString('ko-KR', {year: 'numeric', month: 'short', day: 'numeric'});
+async function showList(which) {
+  C.listTab = which; tabSel(which); for (const k of [1, 2, 3]) $('cStep' + k).hidden = true; $('cList').hidden = false;
+  const all = (await DB.all('comps')).sort((a, b) => (b.updated || b.created) - (a.updated || a.created)), list = which === 'fav' ? all.filter(c => c.fav) : all;
+  $('cListH').textContent = which === 'fav' ? '별표(★)를 누른 작품만 모여요. 길게 누르면 공유할 수 있어요.' : '녹음해서 만든 악보가 모두 여기 저장돼요. 누르면 열고, 길게 누르면 공유할 수 있어요.';
+  $('cGrid').innerHTML = list.map(c => `<div class="cf" data-cid="${esc(c.id)}"><div class="th">${c.thumb ? `<img src="${c.thumb}" alt="">` : ''}</div>
+    <div class="mt"><b>${esc(c.title || '서하의 곡')}</b><span>${dstr(c.created)} · ${Math.floor((c.dur || 0) / 60)}:${String((c.dur || 0) % 60).padStart(2, '0')}</span></div>
+    <button class="star" data-star="${esc(c.id)}" aria-label="나의 작품">${c.fav ? '★' : '☆'}</button></div>`).join('');
+  $('cEmpty').hidden = list.length > 0;
+  $('cEmpty').textContent = which === 'fav' ? '아직 나의 작품이 없어요. 작곡 파일에서 ☆를 눌러 골라 보세요.' : '아직 작곡 파일이 없어요. "새로 만들기"에서 피아노를 녹음해 보세요.';
+}
+const esc = s => String(s).replace(/[&<>"']/g, m => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[m]));
+async function openFile(id) {
+  const c = await DB.get('comps', id), buf = await DB.get('caudio', id); if (!c) return;
+  await loadTools(); stopPlay();
+  C.cur = c; C.notes = c.notes; C.t0 = c.t0; C.qbpm = c.qbpm; C.ts = c.ts; C.sub = c.sub; C.hands = c.hands;
+  C.audio = buf ? new Blob([buf], {type: c.mime || 'audio/wav'}) : null; $('cTitle').value = c.title || '';
+  for (const k of [1, 2]) $('cStep' + k).hidden = true; $('cList').hidden = true; $('cStep3').hidden = false; tabSel(null); build();
+}
+// tap = open, long press = share sheet
+let lp = null;
+$('cGrid').addEventListener('contextmenu', e => e.preventDefault());
+$('cGrid').addEventListener('pointerdown', e => { const card = e.target.closest('.cf'); if (!card || e.target.closest('.star')) return;
+  card.classList.add('press'); lp = {card, x: e.clientX, y: e.clientY, fired: false, t: setTimeout(() => { lp.fired = true; card.classList.remove('press'); navigator.vibrate?.(20); openSheet(card.dataset.cid); }, 550)}; });
+$('cGrid').addEventListener('pointermove', e => { if (lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 12) { clearTimeout(lp.t); lp.card.classList.remove('press'); lp = null; } });
+const lpEnd = e => { if (!lp) return; clearTimeout(lp.t); lp.card.classList.remove('press'); const q = lp; lp = null; if (!q.fired && e.type === 'pointerup') openFile(q.card.dataset.cid); };
+$('cGrid').addEventListener('pointerup', lpEnd); $('cGrid').addEventListener('pointercancel', lpEnd);
+$('cGrid').addEventListener('click', async e => { const st = e.target.closest('[data-star]'); if (!st) return; e.stopPropagation();
+  const c = await DB.get('comps', st.dataset.star); if (!c) return; c.fav = !c.fav; await DB.put('comps', c); showList(C.listTab); });
+
+/* share sheet: files are prepared when it opens, so the share button works right away on iPad */
+let SH = null;
+const fname = t => (t || '서하의 곡').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) || '서하의 곡';
+async function openSheet(id) {
+  const c = await DB.get('comps', id); if (!c) return; SH = {c, score: null, audio: null};
+  $('cSheetH').textContent = c.title || '서하의 곡'; $('cSheetP').textContent = '준비하는 중…'; $('cShFav').textContent = c.fav ? '★ 나의 작품에서 빼기' : '☆ 나의 작품에 넣기';
+  for (const b of ['cShAll', 'cShScore', 'cShAudio']) $(b).disabled = true; $('cSheet').hidden = false;
+  try {
+    const buf = await DB.get('caudio', id), ext = /wav/.test(c.mime) ? 'wav' : /webm/.test(c.mime) ? 'webm' : /mpeg|mp3/.test(c.mime) ? 'mp3' : 'm4a';
+    if (buf) SH.audio = new File([buf], fname(c.title) + '.' + ext, {type: c.mime || 'audio/wav'});
+    await loadTools(); const pages = await makePages(c.abc);
+    SH.score = []; for (let i = 0; i < pages.length; i++) { const b = await new Promise(r => pages[i].toBlob(r, 'image/png')); SH.score.push(new File([b], fname(c.title) + (pages.length > 1 ? '-' + (i + 1) : '') + '.png', {type: 'image/png'})); }
+    $('cSheetP').textContent = '메일, 카카오톡, 인스타그램 등으로 보낼 수 있어요.';
+  } catch (e) { $('cSheetP').textContent = '준비하지 못했어요: ' + (e && e.message || e); }
+  $('cShAll').disabled = !(SH.score || SH.audio); $('cShScore').disabled = !SH.score; $('cShAudio').disabled = !SH.audio;
+}
+async function shareFiles(files) {
+  if (!files.length) return; const title = SH.c.title || '서하의 곡';
+  if (navigator.canShare && navigator.canShare({files})) {
+    try { await navigator.share({files, title, text: `${title} - 서하가 피아노로 만든 곡`}); } catch (e) { if (e.name !== 'AbortError') toast('공유하지 못했어요: ' + e.message, 3500); }
+  } else { for (const f of files) { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.append(a); a.click(); a.remove(); }
+    toast('이 브라우저는 공유를 지원하지 않아 파일로 내려받았어요', 3500); }
+}
+$('cShAll').onclick = () => shareFiles([...(SH.score || []), ...(SH.audio ? [SH.audio] : [])]);
+$('cShScore').onclick = () => shareFiles(SH.score || []);
+$('cShAudio').onclick = () => shareFiles(SH.audio ? [SH.audio] : []);
+$('cShNo').onclick = () => { $('cSheet').hidden = true; };
+$('cShFav').onclick = async () => { SH.c.fav = !SH.c.fav; await DB.put('comps', SH.c); if (C.cur && C.cur.id === SH.c.id) { C.cur.fav = SH.c.fav; paintFav(); } $('cSheet').hidden = true; showList(C.listTab); };
+$('cShRen').onclick = async () => { const t = prompt('새 이름', SH.c.title || ''); if (t == null) return; SH.c.title = t.trim() || SH.c.title; SH.c.abc = (SH.c.abc || '').replace(/^T:.*$/m, 'T:' + SH.c.title.replace(/\n/g, ' '));
+  await DB.put('comps', SH.c); $('cSheet').hidden = true; showList(C.listTab); };
+$('cShDel').onclick = async () => { if (!confirm(`"${SH.c.title}"을(를) 지울까요? 녹음과 악보가 모두 지워져요.`)) return;
+  await DB.del('comps', SH.c.id); await DB.del('caudio', SH.c.id); if (C.cur && C.cur.id === SH.c.id) C.cur = null; $('cSheet').hidden = true; showList(C.listTab); };
+$('cShare').onclick = () => { if (C.cur) { clearTimeout(saveCur.h); const c = C.cur; Object.assign(c, {title: $('cTitle').value.trim() || '서하의 곡', abc: C.abc});
+  DB.put('comps', Object.assign(c, {notes: C.notes, t0: C.t0, qbpm: C.qbpm, ts: C.ts, sub: C.sub, hands: C.hands, updated: Date.now()})).then(() => openSheet(c.id)); } };
+
 // for testing
 window.__comp = C;
 })();

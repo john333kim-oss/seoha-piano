@@ -1,6 +1,6 @@
 {
-  "name": "서하의 피아노 악보",
-  "short_name": "피아노 악보",
+  "name": "서하의 즐거운 피아노 연습실",
+  "short_name": "피아노 연습실",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
